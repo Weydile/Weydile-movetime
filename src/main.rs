@@ -3,6 +3,8 @@ mod cloud;
 mod desktop;
 mod model;
 mod platform;
+#[cfg(all(windows, not(test)))]
+mod tray;
 mod ui;
 use egui::*;
 use model::*;
@@ -126,7 +128,7 @@ impl App {
 }
 fn main() {
     if !platform::single() {
-        platform::alert("MoveTime уже запущен. Проверь панель задач.");
+        platform::alert("MoveTime уже запущен. Проверь панель задач или системный трей.");
         return;
     }
     let path = std::env::current_exe()

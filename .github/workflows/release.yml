@@ -32,6 +32,8 @@ jobs:
         run: cargo test --release --locked
       - name: Check reminder from minimized window
         run: ./scripts/reminder.ps1
+      - name: Check reminder from system tray
+        run: ./scripts/reminder.ps1 -ToTray
       - name: Package
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
