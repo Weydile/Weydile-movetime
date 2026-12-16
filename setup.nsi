@@ -9,10 +9,10 @@ OutFile "../MoveTime-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\MoveTime"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "0.4.0.0"
+VIProductVersion "0.4.1.0"
 VIAddVersionKey "ProductName" "MoveTime"
 VIAddVersionKey "FileDescription" "Установка MoveTime"
-VIAddVersionKey "FileVersion" "0.4.0"
+VIAddVersionKey "FileVersion" "0.4.1"
 VIAddVersionKey "LegalCopyright" "MoveTime"
 
 !define MUI_WELCOMEPAGE_TEXT "MoveTime будет установлен для текущего пользователя. Ярлык появится в меню «Пуск». $\r$\n$\r$\nПриложение работает без WebView2."
@@ -54,7 +54,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\MoveTime.lnk" "$INSTDIR\MoveTime.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "MoveTime"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.4.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.4.1"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\MoveTime.exe"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
