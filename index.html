@@ -1,0 +1,272 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>MoveTime</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--lime:#ccfa74;--panel:#222429;--muted:#abafb9}
+body{margin:0;background:#16171b;color:#f6f6f8;font:15px 'Segoe UI',Arial,sans-serif}
+main{max-width:930px;margin:auto;padding:25px 32px}
+header,.flex,.row,nav{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between;margin-bottom:24px;flex-wrap:wrap}
+b.logo{font-size:22px;letter-spacing:-1px;font-style:italic}
+.logo i{display:inline-block;width:8px;height:17px;background:var(--lime);transform:skew(-23deg);box-shadow:11px 0 var(--lime);margin:0 20px 0 4px}
+button,input,select{font:inherit;border:none;border-radius:11px;padding:11px 16px;color:inherit;background:#33363d;max-width:100%}
+button{font-weight:600;cursor:pointer;transition:background .15s}
+button:hover{background:#454950}
+button:active{transform:translateY(1px)}
+nav{gap:3px}
+nav button,.quiet{background:transparent;color:var(--muted);padding:9px 13px}
+nav .selected{background:#2c2f34;color:white}
+.hero{border-radius:24px;padding:27px 32px;background:var(--lime);color:#192210;position:relative;overflow:hidden;isolation:isolate}
+.hero svg{position:absolute;right:3%;height:100%;top:0;z-index:-1}
+#clock{font:bold 78px/1.15 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-4px;margin:0 0 15px}
+#caption{font-weight:600}
+.hero button{background:#192013;color:white}
+.hero button+button{color:#192013;background:#0001;border:1px solid #19201333}
+.hero button:hover{opacity:.83}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 24px}
+article,form,.card{background:var(--panel);border-radius:18px;padding:20px}
+article{padding:15px 20px;color:#c0c2ca;font-size:14px}
+strong{display:block;font-size:28px;margin-top:5px}
+h2{font-size:20px;letter-spacing:-.5px;margin:0}
+h1{letter-spacing:-1px;margin:0 0 8px}
+.row{border-bottom:1px solid #ffffff12;padding:13px 0;flex-wrap:wrap}
+.row:last-child{border:0}
+.dot{border-radius:50%;width:10px;height:10px}
+time,small,p{color:var(--muted);font-size:14px}
+time{font-variant-numeric:tabular-nums;min-width:48px}
+.end{margin-left:auto}
+.empty{text-align:center;padding:21px;background:var(--panel);border-radius:16px;line-height:1.6}
+[hidden]{display:none!important}
+label{display:block;color:#d7d8dd}
+input,select{display:block;margin-top:8px;width:100%;color:white}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--lime);margin:0}
+form .flex{margin:17px 0;flex-wrap:wrap}
+form .flex label{flex:1;min-width:115px}
+.primary{background:var(--lime);color:#17210e}
+.primary:hover{background:#defaa7}
+#break{margin:auto;max-width:540px;width:100%}
+body.rest{display:flex;min-height:100vh;padding:18px;background:radial-gradient(ellipse at top,#303827,#151619 72%)}
+#elapsed{color:var(--lime);font-size:25px;font-variant-numeric:tabular-nums}
+#break button.active{box-shadow:inset 0 0 0 2px var(--lime);color:var(--lime)}
+#break form{padding:28px}
+#break .primary{width:100%;padding:15px}
+#reps{width:95px;text-align:center;margin:0}
+#warning{position:fixed;bottom:0;background:#982732;padding:10px;width:100%;z-index:5}
+@media(max-width:700px){.hero svg{opacity:.18}.grid{gap:5px}article{padding:12px 8px}main{padding:18px 14px}.hero{padding:20px}nav button{padding:8px}#break form{padding:18px}}
+</style>
+<div id="warning" hidden>Не удалось сохранить данные. Проверь права на запись в папке MoveTime.</div>
+<main id="home">
+<header><b class="logo"><i></i>MoveTime</b><nav>
+<button data-page="today">Сегодня</button><button data-page="history">История</button><button data-page="settings">Настройки</button>
+</nav></header>
+<section id="today">
+<div class="hero">
+<svg viewBox="0 0 330 240" aria-hidden="true">
+<circle cx="166" cy="120" r="115" fill="#b4e75b"/>
+<g fill="none" stroke="#192013" stroke-width="3" stroke-linecap="round">
+<path d="M54 218H293M73 74l-14-9m21 0-5-15m168 33 18-10m-13 20 23-2"/>
+<path d="M100 212l48-86 33 13 45 73" stroke-width="24" stroke-linejoin="round"/>
+<path d="M140 142l40-1" stroke-width="25"/>
+<path d="M90 204l18 7-3 7H66q0-10 24-14M216 210l17-7q25 5 23 15h-40z" fill="white"/>
+<path d="M140 97Q123 79 95 93L54 120M170 87Q151 38 96 32" stroke-width="15"/>
+<path d="M139 78q25-13 38 10l17 49q-33-9-62 3l6-28-20-17z" fill="#a093ff"/>
+<path d="M144 95l10 17 12-20" stroke="white" stroke-width="5"/>
+<path d="M131 79q-22-2-24-24l22-6 11 21z" fill="#fff"/>
+<path d="M111 65q-20-6-4-16 18-16 30 1l-4 16-11-10z" fill="#192013"/>
+<path d="M95 32l-17 2M55 120l-9 10" stroke-width="10"/>
+</g></svg>
+<div id="caption"></div><div id="clock"></div>
+<div class="flex"><button id="start">Размяться сейчас</button><button id="pause">Пауза</button></div>
+</div>
+<div class="grid">
+<article>Разминки<strong id="total" style="color:var(--lime)"></strong></article>
+<article>Отжимания<strong id="push" style="color:#b5aaff"></strong></article>
+<article>Пропуски<strong id="miss" style="color:#ffac85"></strong></article>
+</div>
+<div class="flex"><h2>Сегодня</h2><button class="end quiet" data-page="history">Вся история →</button></div>
+<div id="recent"></div>
+</section>
+<section id="history" hidden><h1>История</h1><div id="records"></div></section>
+<section id="settings" hidden>
+<form id="prefs">
+<h2>Напоминания</h2>
+<div class="flex">
+<label>Интервал, мин<input type="number" name="interval" min="1" max="720" required></label>
+<label>Отложить на, мин<input type="number" name="delay" min="1" max="120" required></label>
+<label>Цель, сек<input type="number" name="target" min="5" max="3600" required></label>
+</div>
+<p>Цель задаёт длину обратного отсчёта. Закончить можно в любой момент.</p>
+<div class="flex">
+<label>Напоминать с<input type="time" name="from" required></label>
+<label>До<input type="time" name="until" required></label>
+</div>
+<p>Одинаковое время — круглосуточно. Можно указать интервал через полночь.</p>
+<label class="flex"><input type="checkbox" name="big">Разворачивать на весь рабочий стол</label>
+<label class="flex"><input type="checkbox" name="sound">Системный звук</label>
+<label>Свои упражнения через запятую<input name="custom" maxlength="180" placeholder="Выпады, Планка, Танцы"></label>
+<p>После сохранения таймер начнётся заново. Чтобы получать напоминания, оставь приложение свёрнутым.</p>
+<button class="primary">Сохранить</button>
+</form></section>
+</main>
+<section id="break" hidden>
+<form id="log">
+<div class="flex" style="margin-top:0"><h1>Пора встать!</h1><b class="end" id="elapsed"></b></div>
+<p id="hint"></p>
+<div id="choices" class="flex"></div>
+<div class="flex" id="count"><label for="reps">Повторения</label><button type="button" id="minus">−</button><input id="reps" type="number" min="1" max="9999" value="10"><button type="button" id="plus">+</button></div>
+<div class="flex"><label>Заметка<input id="note" placeholder="Необязательно" maxlength="200"></label>
+<label style="flex:0 1 145px">Длительность, с<input type="number" id="seconds" min="0" max="86400" title="Оставь пустым для автоматического подсчёта"></label></div>
+<div class="flex"><button class="primary">Готово, записать</button></div>
+<div class="flex" style="margin-bottom:0"><button type="button" id="later"></button><button type="button" class="end quiet" id="skip">Пропустить</button></div>
+</form></section>
+<script>
+const $=id=>document.getElementById(id)
+const defaults={interval:45,delay:5,target:60,big:true,sound:true,from:'00:00',until:'00:00',custom:''}
+let state, started=null, automatic, choice, day, page
+const fmt=n=>String(n).padStart(2,'0')
+const duration=s=>fmt(Math.floor(s/60))+':'+fmt(s%60)
+const date=t=>new Date(t).toLocaleDateString('ru-RU')
+const hm=t=>{const d=new Date(t);return fmt(d.getHours())+':'+fmt(d.getMinutes())}
+const builtins=['Просто размялся','Отжимания','Приседания','Прогулка']
+function save(){
+ window.saveState(JSON.stringify(state)).then(()=>$('warning').hidden=true).catch(()=>$('warning').hidden=false)
+}
+function schedule(minutes=state.cfg.interval){
+ state.due=Date.now()+minutes*60000
+}
+function allowed(t){
+ const {from,until}=state.cfg, now=hm(t)
+ return from<until?now>=from&&now<until:now>=from||now<until
+}
+function show(name){
+ page=name
+ document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==page)
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.page===page))
+ if(page==='settings')for(const [key,value] of Object.entries(state.cfg)){
+  const field=$('prefs').elements.namedItem(key)
+  field[field.type==='checkbox'?'checked':'value']=value
+ }
+ render()
+ window.scrollTo(0,0)
+}
+function element(tag,text,cls=''){
+ const n=document.createElement(tag);n.textContent=text;n.className=cls;return n
+}
+function row(e){
+ const r=element('div','','row'),dot=element('span','','dot')
+ dot.style.background=e.skipped?'#ffac85':e.name==='Отжимания'?'#b5aaff':'#ccfa74'
+ r.append(element('time',hm(e.time)),dot,element('b',e.skipped?'Пропуск':e.name))
+ if(e.reps)r.append(element('span','× '+e.reps))
+ if(e.note){const n=element('small',e.note);n.style.overflowWrap='anywhere';r.append(n)}
+ if(!e.skipped)r.append(element('small',duration(e.seconds),'end'))
+ return r
+}
+function render(){
+ day=date(Date.now())
+ const today=state.entries.filter(e=>date(e.time)===day)
+ $('total').textContent=today.filter(e=>!e.skipped).length
+ $('miss').textContent=today.filter(e=>e.skipped).length
+ $('push').textContent=today.reduce((s,e)=>s+(e.name==='Отжимания'?e.reps:0),0)
+ const all=page==='history',list=all?state.entries:today.slice(0,5), box=$(all?'records':'recent')
+ box.replaceChildren()
+ if(!list.length)box.append(element('p','Здесь появятся разминки и пропуски.','empty'))
+ let last
+ for(const e of list){
+  if(all&&date(e.time)!==last){last=date(e.time);box.append(element('p',last))}
+  box.append(row(e))
+ }
+}
+function choose(name){
+ choice=name
+ for(const b of $('choices').children)b.classList.toggle('active',b.textContent===name)
+ const fixed=name===builtins[0]||name===builtins[3]
+ $('count').hidden=fixed
+ $('reps').disabled=fixed
+ $('reps').required=builtins.includes(name)&&!fixed
+ $('reps').value=state.entries.find(e=>e.name===name&&e.reps)?.reps||($('reps').required?10:'')
+}
+function begin(auto){
+ automatic=auto
+ started=Date.now()
+ $('home').hidden=true
+ $('break').hidden=false
+ document.body.classList.add('rest')
+ $('note').value=''
+ $('seconds').value=''
+ $('later').hidden=!auto
+ $('skip').textContent=auto?'Пропустить':'Отмена'
+ $('later').textContent='Через '+state.cfg.delay+' мин'
+ $('choices').replaceChildren()
+ for(const name of new Set([...builtins,...state.cfg.custom.split(',').map(s=>s.trim()).filter(Boolean)])){
+  const b=element('button',name);b.type='button';b.onclick=()=>choose(name);b.style.overflowWrap='anywhere';$('choices').append(b)
+ }
+ choose(builtins[0])
+ if(auto)window.overlay(true,state.cfg.big,state.cfg.sound)
+ window.scrollTo(0,0)
+ tick()
+}
+function finish(action){
+ if(started===null)return
+ const time=Date.now()
+ if(action==='done')state.entries.unshift({time,name:choice,reps:Number($('reps').value),note:$('note').value.trim(),seconds:$('seconds').value===''?Math.max(0,Math.floor((time-started)/1000)):$('seconds').valueAsNumber})
+ if(action==='skip'&&automatic)state.entries.unshift({time,skipped:true})
+ if(automatic||action==='done'){
+  schedule(action==='later'?state.cfg.delay:state.cfg.interval)
+  if(state.paused)state.paused=state.cfg.interval*60000
+  save()
+ }
+ if(automatic)window.overlay(false,false,false)
+ started=null
+ document.body.classList.remove('rest')
+ $('break').hidden=true
+ $('home').hidden=false
+ if(page==='settings')render()
+ else show('today')
+ tick()
+}
+function tick(){
+ if(!state)return
+ const now=Date.now()
+ if(started!==null){
+  const elapsed=Math.max(0,Math.floor((now-started)/1000))
+  $('seconds').placeholder=elapsed+' (авто)'
+  const left=state.cfg.target-elapsed
+  $('elapsed').textContent=left>0?duration(left):'✓'
+  $('hint').textContent=left>0?'Разомнись и отметь, что получилось.':'Время вышло. Можно закончить или продолжить.'
+  return
+ }
+ if(day!==date(now))render()
+ const open=allowed(now)
+ if(!state.paused&&open&&now>=state.due)return begin(true)
+ $('caption').textContent=state.paused?'Таймер на паузе':!open?'Тихие часы до '+state.cfg.from:'До разминки'
+ $('clock').textContent=!open&&!state.paused?'—:—':duration(Math.ceil((state.paused||state.due-now)/1000))
+ $('pause').textContent=state.paused?'Продолжить':'Пауза'
+}
+$('pause').onclick=()=>{
+ if(state.paused){state.due=Date.now()+state.paused;state.paused=0}
+ else state.paused=Math.max(1000,state.due-Date.now())
+ save();tick()
+}
+$('start').onclick=()=>begin(false)
+$('skip').onclick=()=>finish('skip')
+$('later').onclick=()=>finish('later')
+$('plus').onclick=()=>$('reps').stepUp()
+$('minus').onclick=()=>$('reps').stepDown()
+$('log').onsubmit=e=>{e.preventDefault();finish('done')}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page))
+$('prefs').onsubmit=e=>{
+ e.preventDefault()
+ for(const [key,value] of Object.entries(defaults)){
+  const field=e.target.elements.namedItem(key)
+  state.cfg[key]=typeof value==='boolean'?field.checked:typeof value==='number'?field.valueAsNumber:field.value
+ }
+ schedule();if(state.paused)state.paused=state.cfg.interval*60000
+ save();show('today');tick()
+}
+window.loadState().then(raw=>{
+ state=JSON.parse(raw)
+ if(!state){state={cfg:{...defaults},entries:[],paused:0};schedule();save()}
+ show('today');tick()
+})
+</script></html>

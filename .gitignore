@@ -1,0 +1,12 @@
+*.exe
+*.zip
+MoveTime.json
+MoveTime.json.tmp
+__pycache__/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.log
+MoveTime.json.*
