@@ -16,9 +16,18 @@ use winit::{
     window::{Icon, Theme, Window, WindowId},
 };
 
+#[cfg(all(windows, not(test)))]
+type DesktopEvent = crate::tray::Action;
+#[cfg(any(not(windows), test))]
+type DesktopEvent = ();
+
 struct Desktop {
     initial: Option<(State, PathBuf)>,
     active: Option<Active>,
+    #[cfg(all(windows, not(test)))]
+    tray: Option<tray_icon::TrayIcon>,
+    #[cfg(all(windows, not(test)))]
+    tray_events: winit::event_loop::EventLoopProxy<DesktopEvent>,
 }
 struct Active {
     window: Arc<Window>,
@@ -91,13 +100,13 @@ impl Active {
     }
     fn paint(&mut self) -> Result<(), Box<dyn Error>> {
         self.redraw = None;
+        if self.window.is_visible() == Some(false) || self.window.is_minimized() == Some(true) {
+            return Ok(());
+        }
         let size = self.window.inner_size();
         let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else {
             return Ok(());
         };
-        if self.window.is_minimized() == Some(true) {
-            return Ok(());
-        }
         self.surface.resize(w, h)?;
         let raw = self.input.take_egui_input(&self.window);
         let out = self.ctx.run(raw, |ctx| self.app.draw(ctx, super::now()));
@@ -123,11 +132,18 @@ impl Active {
         Ok(())
     }
 }
-impl ApplicationHandler for Desktop {
+impl ApplicationHandler<DesktopEvent> for Desktop {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if let Some((state, path)) = self.initial.take() {
             match Active::create(el, state, path) {
-                Ok(a) => self.active = Some(a),
+                Ok(a) => {
+                    self.active = Some(a);
+                    #[cfg(all(windows, not(test)))]
+                    match crate::tray::create(self.tray_events.clone()) {
+                        Ok(tray) => self.tray = Some(tray),
+                        Err(error) => eprintln!("MoveTime: {error}"),
+                    }
+                }
                 Err(e) => {
                     platform::alert(&e.to_string());
                     el.exit()
@@ -138,7 +154,14 @@ impl ApplicationHandler for Desktop {
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let Some(a) = &mut self.active else { return };
         match event {
-            WindowEvent::CloseRequested => el.exit(),
+            WindowEvent::CloseRequested => {
+                #[cfg(all(windows, not(test)))]
+                if self.tray.is_some() {
+                    a.app.window.hide_to_tray();
+                    return;
+                }
+                el.exit();
+            }
             WindowEvent::RedrawRequested => {
                 if let Err(e) = a.paint() {
                     platform::alert(&e.to_string());
@@ -152,6 +175,19 @@ impl ApplicationHandler for Desktop {
             }
         }
     }
+    #[cfg(all(windows, not(test)))]
+    fn user_event(&mut self, el: &ActiveEventLoop, event: DesktopEvent) {
+        match event {
+            DesktopEvent::Open => {
+                if let Some(a) = &mut self.active {
+                    a.app.window.open_from_tray();
+                    a.window.request_redraw();
+                }
+            }
+            DesktopEvent::Exit => el.exit(),
+        }
+    }
+
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         let Some(a) = &mut self.active else { return };
         let now = Instant::now();
@@ -159,7 +195,7 @@ impl ApplicationHandler for Desktop {
             a.next_tick = now + Duration::from_secs(1);
             let busy = a.app.cloud.busy();
             a.app.tick(&a.ctx);
-            if a.window.is_minimized() == Some(true) {
+            if a.window.is_visible() == Some(false) || a.window.is_minimized() == Some(true) {
                 // Release the full-screen bitmap while waiting for the next break.
                 let _ = a.surface.resize(NonZeroU32::MIN, NonZeroU32::MIN);
             } else if a.app.rest.is_some() || a.app.page == 0 || busy || a.app.cloud.busy() {
@@ -176,10 +212,16 @@ impl ApplicationHandler for Desktop {
     }
 }
 pub fn run(state: State, path: PathBuf) -> Result<(), Box<dyn Error>> {
-    let event_loop = EventLoop::new()?;
+    let event_loop = EventLoop::<DesktopEvent>::with_user_event().build()?;
+    #[cfg(all(windows, not(test)))]
+    let tray_events = event_loop.create_proxy();
     event_loop.run_app(&mut Desktop {
         initial: Some((state, path)),
         active: None,
+        #[cfg(all(windows, not(test)))]
+        tray: None,
+        #[cfg(all(windows, not(test)))]
+        tray_events,
     })?;
     Ok(())
 }

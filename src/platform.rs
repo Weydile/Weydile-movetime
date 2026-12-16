@@ -33,6 +33,7 @@ mod native {
         hwnd: HWND,
         minimized: bool,
         zoom: bool,
+        in_tray: bool,
     }
     impl Window {
         pub fn new(cc: &winit::window::Window) -> Self {
@@ -51,6 +52,24 @@ mod native {
                 hwnd,
                 minimized: false,
                 zoom: false,
+                in_tray: false,
+            }
+        }
+        pub fn hide_to_tray(&mut self) {
+            self.in_tray = true;
+            unsafe { ShowWindow(self.hwnd, SW_HIDE) };
+        }
+        pub fn open_from_tray(&mut self) {
+            self.in_tray = false;
+            self.minimized = false;
+            unsafe {
+                let command = if IsIconic(self.hwnd) != 0 {
+                    SW_RESTORE
+                } else {
+                    SW_SHOW
+                };
+                ShowWindow(self.hwnd, command);
+                SetForegroundWindow(self.hwnd);
             }
         }
         pub fn show(&mut self, c: &Config) {
@@ -63,6 +82,8 @@ mod native {
                 self.zoom = IsZoomed(h) != 0;
                 if c.big {
                     ShowWindow(h, SW_MAXIMIZE);
+                } else if self.in_tray {
+                    ShowWindow(h, SW_SHOW);
                 }
                 SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
                 SetForegroundWindow(h);
@@ -85,7 +106,10 @@ mod native {
                 if !self.zoom {
                     ShowWindow(self.hwnd, SW_RESTORE);
                 }
-                if std::mem::take(&mut self.minimized) {
+                let was_minimized = std::mem::take(&mut self.minimized);
+                if self.in_tray {
+                    ShowWindow(self.hwnd, SW_HIDE);
+                } else if was_minimized {
                     ShowWindow(self.hwnd, SW_MINIMIZE);
                 }
             }
