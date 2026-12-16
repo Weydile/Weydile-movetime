@@ -1,0 +1,34 @@
+name: Windows release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v0.1.0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build Windows packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+          GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MoveTime.exe .
+          zip MoveTime-windows-x64.zip MoveTime.exe LICENSES.txt README.md
+          makensis -INPUTCHARSET UTF8 setup.nsi
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0 --verify-tag ../MoveTime-setup.exe MoveTime-windows-x64.zip \
+            --title 'MoveTime 0.1.0 для Windows x64' \
+            --notes 'Установщик и portable-архив для Windows 10 и 11 x64. Требуется WebView2 Runtime. Журнал и настройки хранятся локально. Сборки без цифровой подписи, запуск на Windows пока не проверен.'
