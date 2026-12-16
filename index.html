@@ -3,57 +3,141 @@
 <title>MoveTime</title>
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;--lime:#ccfa74;--panel:#222429;--muted:#abafb9}
-body{margin:0;background:#16171b;color:#f6f6f8;font:15px 'Segoe UI',Arial,sans-serif}
-main{max-width:930px;margin:auto;padding:25px 32px}
+:root{color-scheme:dark;--lime:#c8f56a;--ink:#15200a;--bg:#111214;--panel:#1a1c20;--raised:#23262b;--line:#ffffff0f;--text:#f3f4f6;--muted:#9ba1ac;--violet:#b8acff;--sky:#7cc8ff;--coral:#ffa585;--sun:#ffd36b;--display:'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}
+main{max-width:930px;margin:auto;padding:24px 32px 32px}
 header,.flex,.row,nav{display:flex;align-items:center;gap:10px}
-header{justify-content:space-between;margin-bottom:24px;flex-wrap:wrap}
-b.logo{font-size:22px;letter-spacing:-1px;font-style:italic}
-.logo i{display:inline-block;width:8px;height:17px;background:var(--lime);transform:skew(-23deg);box-shadow:11px 0 var(--lime);margin:0 20px 0 4px}
-button,input,select{font:inherit;border:none;border-radius:11px;padding:11px 16px;color:inherit;background:#33363d;max-width:100%}
-button{font-weight:600;cursor:pointer;transition:background .15s}
-button:hover{background:#454950}
+header{justify-content:space-between;margin-bottom:22px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px;font:700 21px var(--display);letter-spacing:-.5px}
+.logo i{display:flex;gap:4px;transform:skew(-22deg)}
+.logo i::before,.logo i::after{content:'';width:7px;height:20px;border-radius:2px;background:var(--lime)}
+.logo i::after{opacity:.55}
+button,input{font:inherit;border:none;border-radius:12px;padding:11px 16px;color:inherit;background:var(--raised);max-width:100%}
+button{font-weight:700;cursor:pointer;transition:background .15s,opacity .15s,box-shadow .15s}
+button:hover{background:#2e3238}
 button:active{transform:translateY(1px)}
-nav{gap:3px}
-nav button,.quiet{background:transparent;color:var(--muted);padding:9px 13px}
-nav .selected{background:#2c2f34;color:white}
-.hero{border-radius:24px;padding:27px 32px;background:var(--lime);color:#192210;position:relative;overflow:hidden;isolation:isolate}
-.hero svg{position:absolute;right:3%;height:100%;top:0;z-index:-1}
-#clock{font:bold 78px/1.15 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-4px;margin:0 0 15px}
-#caption{font-weight:600}
-.hero button{background:#192013;color:white}
-.hero button+button{color:#192013;background:#0001;border:1px solid #19201333}
-.hero button:hover{opacity:.83}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 24px}
-article,form,.card{background:var(--panel);border-radius:18px;padding:20px}
-article{padding:15px 20px;color:#c0c2ca;font-size:14px}
-strong{display:block;font-size:28px;margin-top:5px}
-h2{font-size:20px;letter-spacing:-.5px;margin:0}
-h1{letter-spacing:-1px;margin:0 0 8px}
-.row{border-bottom:1px solid #ffffff12;padding:13px 0;flex-wrap:wrap}
-.row:last-child{border:0}
-.dot{border-radius:50%;width:10px;height:10px}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+nav{gap:2px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+nav button{background:transparent;color:var(--muted);padding:9px 16px;border-radius:10px;font-size:14px}
+nav button:hover{background:transparent;color:var(--text)}
+nav .selected,nav .selected:hover{background:#2a2d33;color:var(--text)}
+.quiet{background:transparent;color:var(--muted)}
+.quiet:hover{background:transparent;color:var(--text)}
+.link{background:transparent;color:var(--lime);padding:10px 4px;font-size:14px}
+.link:hover{background:transparent;opacity:.8}
+.card,article,form{background:var(--panel);border:1px solid var(--line);border-radius:22px}
+
+.hero{border-radius:28px;padding:28px 34px 30px;min-height:248px;background:var(--lime);color:var(--ink);position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:center}
+.hero svg{position:absolute;right:2%;height:100%;top:0;z-index:-1}
+#caption{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+#caption::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--ink)}
+#clock{font:700 88px/1.02 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-4px;margin:4px 0 6px}
+.progress{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:#2b3a18;flex-wrap:wrap}
+.bar{width:160px;height:6px;border-radius:3px;background:#15200a26;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--ink);transition:width .4s}
+.hero .flex{margin-top:18px;flex-wrap:wrap}
+.hero button{min-height:48px;padding:13px 22px;border-radius:14px;font-size:15px}
+#start{background:var(--ink);color:#fff}
+#pause{background:#ffffff33;color:var(--ink);border:1.5px solid #15200a40}
+.hero button:hover{opacity:.85}
+
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 24px}
+article{padding:16px 18px;color:var(--muted);font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+strong{display:block;font:700 30px/1.1 var(--display);margin-top:2px}
+article small{font-weight:500}
+.week{display:flex;align-items:flex-end;gap:5px;height:42px;margin-top:4px}
+.week i{flex:1;border-radius:4px;background:#3a3f47;min-height:3px}
+.week i.now{background:var(--lime)}
+.week i.later{background:#2a2d33}
+.days{display:flex;justify-content:space-between;font-size:11px;font-weight:500}
+
+h1,h2{font-family:var(--display);margin:0}
+h1{font-size:30px;letter-spacing:-1px}
+h2{font-size:19px;letter-spacing:-.3px}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:6px;margin-top:8px}
+.row{padding:11px 14px;border-radius:14px;flex-wrap:wrap;gap:12px}
+.row:hover{background:#1f2227}
+.badge{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none}
+.chip{background:var(--raised);border-radius:8px;padding:2px 9px;font-size:13px;font-weight:700}
+.skip{color:var(--coral)}
 time,small,p{color:var(--muted);font-size:14px}
-time{font-variant-numeric:tabular-nums;min-width:48px}
-.end{margin-left:auto}
-.empty{text-align:center;padding:21px;background:var(--panel);border-radius:16px;line-height:1.6}
+time{font-variant-numeric:tabular-nums;min-width:44px}
+small{font-size:13px}
+.end{margin-left:auto;font-variant-numeric:tabular-nums}
+.empty{text-align:center;padding:24px;background:var(--panel);border:1px dashed #ffffff1f;border-radius:20px;line-height:1.6;margin-top:8px}
+.day{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin:22px 6px 0}
 [hidden]{display:none!important}
-label{display:block;color:#d7d8dd}
-input,select{display:block;margin-top:8px;width:100%;color:white}
-input[type=checkbox]{width:19px;height:19px;accent-color:var(--lime);margin:0}
-form .flex{margin:17px 0;flex-wrap:wrap}
-form .flex label{flex:1;min-width:115px}
-.primary{background:var(--lime);color:#17210e}
-.primary:hover{background:#defaa7}
-#break{margin:auto;max-width:540px;width:100%}
-body.rest{display:flex;min-height:100vh;padding:18px;background:radial-gradient(ellipse at top,#303827,#151619 72%)}
-#elapsed{color:var(--lime);font-size:25px;font-variant-numeric:tabular-nums}
-#break button.active{box-shadow:inset 0 0 0 2px var(--lime);color:var(--lime)}
-#break form{padding:28px}
-#break .primary{width:100%;padding:15px}
-#reps{width:95px;text-align:center;margin:0}
-#warning{position:fixed;bottom:0;background:#982732;padding:10px;width:100%;z-index:5}
-@media(max-width:700px){.hero svg{opacity:.18}.grid{gap:5px}article{padding:12px 8px}main{padding:18px 14px}.hero{padding:20px}nav button{padding:8px}#break form{padding:18px}}
+
+#history>.flex{justify-content:space-between;flex-wrap:wrap;align-items:flex-end;gap:16px}
+#summary{display:flex;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+#summary b{font:700 18px var(--display);margin-right:5px}
+.chart{padding:20px 22px 14px;margin-top:18px}
+.chart .flex{justify-content:space-between}
+.chart .head small{font-size:13px}
+#weekBig{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;align-items:end;height:120px;margin-top:14px;border-bottom:1px solid #ffffff14}
+#weekBig div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;font-size:12px;font-weight:700;color:var(--muted)}
+#weekBig i{width:100%;max-width:54px;border-radius:8px 8px 3px 3px;background:#3a3f47;min-height:4px}
+#weekBig .now{color:var(--lime)}#weekBig .now i{background:var(--lime)}
+#weekBig .later i{background:#2a2d33}
+.labels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;text-align:center;font-size:12px;font-weight:600;color:var(--muted);margin-top:8px}
+
+form{padding:20px 22px}
+#prefs{background:none;border:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+#prefs .card{padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+#prefs h2{font:800 15px inherit;font-family:inherit;letter-spacing:0}
+#prefs p{margin:0;font-size:13px;line-height:1.5}
+label{display:block;color:var(--muted);font-size:13px;font-weight:700}
+input{display:block;margin-top:7px;width:100%;color:var(--text);background:#15171a;border:1px solid #ffffff14;height:48px;padding:0 14px;font-weight:500}
+input[type=number],input[type=time]{font:600 17px var(--display)}
+input::placeholder{color:#7d838e}
+#prefs .flex{flex-wrap:wrap;align-items:flex-end}
+#prefs .flex>label{flex:1;min-width:90px}
+.switch{display:flex;align-items:center;gap:14px;padding:12px 0;min-height:60px;color:var(--text);font-size:15px;cursor:pointer}
+.switch+.switch{border-top:1px solid #ffffff10}
+.switch span{flex:1;display:flex;flex-direction:column;gap:2px}
+.switch small{font-weight:500}
+.switch input{appearance:none;flex:none;width:48px;height:28px;margin:0;padding:0;border:0;border-radius:14px;background:#3a3f47;position:relative;cursor:pointer;transition:background .15s}
+.switch input::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#c7cbd2;transition:transform .15s,background .15s}
+.switch input:checked{background:var(--lime)}
+.switch input:checked::after{transform:translateX(20px);background:var(--ink)}
+.save p{flex:1 1 300px}
+.save{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:12px 12px 12px 20px!important;flex-direction:row!important}
+.primary{background:var(--lime);color:var(--ink);font-weight:800;min-height:48px;padding:0 26px;border-radius:14px}
+.primary:hover{background:#ddff9c}
+
+#break{margin:auto;max-width:580px;width:100%}
+body.rest{display:flex;min-height:100vh;padding:24px 18px;background:radial-gradient(ellipse 70% 55% at 50% 0%,#2a3420,var(--bg) 70%)}
+#log{padding:30px 32px;display:flex;flex-direction:column;gap:22px;border-radius:28px;border-color:#ffffff12;box-shadow:0 30px 80px #0006}
+#log>.flex{margin:0}
+.top{justify-content:space-between;align-items:center!important;gap:20px}
+.tag{display:inline-flex;align-items:center;gap:6px;background:#c8f56a1a;color:var(--lime);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;align-self:flex-start}
+#log h1{font-size:34px;margin:8px 0 6px;line-height:1.1}
+#hint{margin:0}
+.ring{position:relative;width:112px;height:112px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9}
+#ring{stroke:var(--lime);stroke-linecap:round;transition:stroke-dasharray .4s}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#elapsed{font:700 22px var(--display);font-variant-numeric:tabular-nums;color:var(--text)}
+#goal{font-size:11px}
+.legend{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:-12px}
+#choices{flex-wrap:wrap;gap:8px}
+#choices button{min-height:44px;padding:10px 16px;font-size:14px;border:1px solid #ffffff12;color:#e4e6ea}
+#choices button:hover{border-color:#ffffff40}
+#choices button.active{background:var(--lime);border-color:var(--lime);color:var(--ink)}
+#count{background:#15171a;border-radius:18px;padding:10px 10px 10px 18px;gap:6px}
+#count label{color:#d7d9de;font-size:15px;margin-right:auto}
+#count button{width:44px;height:44px;padding:0;font-size:22px;font-weight:600}
+#reps{width:72px;height:44px;margin:0;text-align:center;background:transparent;border:0;font:700 22px var(--display);padding:0}
+.fields{flex-wrap:wrap;gap:12px!important}
+.fields label{flex:1 1 240px}
+.fields label+label{flex:0 1 150px}
+#log .primary{width:100%;min-height:54px;font-size:16px;border-radius:16px}
+.actions{gap:10px!important}
+.actions button{flex:1;min-height:46px;font-size:14px;border-radius:14px}
+#warning{position:fixed;bottom:0;left:0;background:#982732;padding:10px 16px;width:100%;z-index:5}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}#prefs{grid-template-columns:1fr}.hero svg{opacity:.18}}
+@media(max-width:560px){main{padding:18px 14px}.hero{padding:22px}#clock{font-size:64px;letter-spacing:-2px}nav button{padding:8px 10px}#log{padding:20px}.ring{width:84px;height:84px}.ring svg{width:84px;height:84px}#log h1{font-size:26px}#elapsed{font-size:17px}#goal{font-size:10px}.grid{gap:8px}article{padding:12px}}
 </style>
 <div id="warning" hidden>Не удалось сохранить данные. Проверь права на запись в папке MoveTime.</div>
 <main id="home">
@@ -63,8 +147,8 @@ body.rest{display:flex;min-height:100vh;padding:18px;background:radial-gradient(
 <section id="today">
 <div class="hero">
 <svg viewBox="0 0 330 240" aria-hidden="true">
-<circle cx="166" cy="120" r="115" fill="#b4e75b"/>
-<g fill="none" stroke="#192013" stroke-width="3" stroke-linecap="round">
+<circle cx="166" cy="120" r="115" fill="#00000014"/>
+<g fill="none" stroke="#15200a" stroke-width="3" stroke-linecap="round">
 <path d="M54 218H293M73 74l-14-9m21 0-5-15m168 33 18-10m-13 20 23-2"/>
 <path d="M100 212l48-86 33 13 45 73" stroke-width="24" stroke-linejoin="round"/>
 <path d="M140 142l40-1" stroke-width="25"/>
@@ -73,52 +157,72 @@ body.rest{display:flex;min-height:100vh;padding:18px;background:radial-gradient(
 <path d="M139 78q25-13 38 10l17 49q-33-9-62 3l6-28-20-17z" fill="#a093ff"/>
 <path d="M144 95l10 17 12-20" stroke="white" stroke-width="5"/>
 <path d="M131 79q-22-2-24-24l22-6 11 21z" fill="#fff"/>
-<path d="M111 65q-20-6-4-16 18-16 30 1l-4 16-11-10z" fill="#192013"/>
+<path d="M111 65q-20-6-4-16 18-16 30 1l-4 16-11-10z" fill="#15200a"/>
 <path d="M95 32l-17 2M55 120l-9 10" stroke-width="10"/>
 </g></svg>
 <div id="caption"></div><div id="clock"></div>
-<div class="flex"><button id="start">Размяться сейчас</button><button id="pause">Пауза</button></div>
+<div class="progress"><div class="bar"><i id="bar"></i></div><span id="sub"></span></div>
+<div class="flex"><button id="start">▶&nbsp; Размяться сейчас</button><button id="pause">Пауза</button></div>
 </div>
 <div class="grid">
-<article>Разминки<strong id="total" style="color:var(--lime)"></strong></article>
-<article>Отжимания<strong id="push" style="color:#b5aaff"></strong></article>
-<article>Пропуски<strong id="miss" style="color:#ffac85"></strong></article>
+<article>Разминки<strong id="total" style="color:var(--lime)"></strong><small>сегодня</small></article>
+<article>Отжимания<strong id="push" style="color:var(--violet)"></strong><small>повторений</small></article>
+<article>Пропуски<strong id="miss" style="color:var(--coral)"></strong><small>сегодня</small></article>
+<article>Неделя<div class="week" id="week"></div><div class="days"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div></article>
 </div>
-<div class="flex"><h2>Сегодня</h2><button class="end quiet" data-page="history">Вся история →</button></div>
+<div class="flex"><h2>Сегодня</h2><button class="end link" data-page="history">Вся история →</button></div>
 <div id="recent"></div>
 </section>
-<section id="history" hidden><h1>История</h1><div id="records"></div></section>
+<section id="history" hidden>
+<div class="flex"><h1>История</h1><div id="summary"></div></div>
+<div class="card chart"><div class="flex head"><b>Эта неделя</b><small>разминок в день</small></div><div id="weekBig"></div><div class="labels"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div></div>
+<div id="records"></div>
+</section>
 <section id="settings" hidden>
+<h1>Настройки</h1>
 <form id="prefs">
-<h2>Напоминания</h2>
+<div class="card">
+<h2>Ритм</h2>
 <div class="flex">
 <label>Интервал, мин<input type="number" name="interval" min="1" max="720" required></label>
-<label>Отложить на, мин<input type="number" name="delay" min="1" max="120" required></label>
+<label>Отложить, мин<input type="number" name="delay" min="1" max="120" required></label>
 <label>Цель, сек<input type="number" name="target" min="5" max="3600" required></label>
 </div>
 <p>Цель задаёт длину обратного отсчёта. Закончить можно в любой момент.</p>
+</div>
+<div class="card">
+<h2>Часы активности</h2>
 <div class="flex">
 <label>Напоминать с<input type="time" name="from" required></label>
 <label>До<input type="time" name="until" required></label>
 </div>
 <p>Одинаковое время — круглосуточно. Можно указать интервал через полночь.</p>
-<label class="flex"><input type="checkbox" name="big">Разворачивать на весь рабочий стол</label>
-<label class="flex"><input type="checkbox" name="sound">Системный звук</label>
-<label>Свои упражнения через запятую<input name="custom" maxlength="180" placeholder="Выпады, Планка, Танцы"></label>
-<p>После сохранения таймер начнётся заново. Чтобы получать напоминания, оставь приложение свёрнутым.</p>
-<button class="primary">Сохранить</button>
+</div>
+<div class="card">
+<label class="switch"><span>Разворачивать на весь рабочий стол<small>Окно встанет поверх остальных</small></span><input type="checkbox" name="big"></label>
+<label class="switch"><span>Системный звук<small>Короткий сигнал при напоминании</small></span><input type="checkbox" name="sound"></label>
+</div>
+<div class="card">
+<h2>Свои упражнения</h2>
+<label>Через запятую<input name="custom" maxlength="180" placeholder="Выпады, Планка, Танцы"></label>
+<p>Появятся кнопками в окне разминки.</p>
+</div>
+<div class="card save"><p>После сохранения таймер начнётся заново. Оставь приложение свёрнутым, чтобы получать напоминания.</p><button class="primary">Сохранить</button></div>
 </form></section>
 </main>
 <section id="break" hidden>
 <form id="log">
-<div class="flex" style="margin-top:0"><h1>Пора встать!</h1><b class="end" id="elapsed"></b></div>
-<p id="hint"></p>
+<div class="flex top">
+<div><span class="tag">Время размяться</span><h1>Пора встать!</h1><p id="hint"></p></div>
+<div class="ring"><svg viewBox="0 0 112 112" width="112" height="112" aria-hidden="true"><circle cx="56" cy="56" r="48" stroke="#2a2d33"/><circle id="ring" cx="56" cy="56" r="48" stroke-dasharray="0 302"/></svg><div><b id="elapsed"></b><small id="goal"></small></div></div>
+</div>
+<div class="legend">Что делал</div>
 <div id="choices" class="flex"></div>
-<div class="flex" id="count"><label for="reps">Повторения</label><button type="button" id="minus">−</button><input id="reps" type="number" min="1" max="9999" value="10"><button type="button" id="plus">+</button></div>
-<div class="flex"><label>Заметка<input id="note" placeholder="Необязательно" maxlength="200"></label>
-<label style="flex:0 1 145px">Длительность, с<input type="number" id="seconds" min="0" max="86400" title="Оставь пустым для автоматического подсчёта"></label></div>
-<div class="flex"><button class="primary">Готово, записать</button></div>
-<div class="flex" style="margin-bottom:0"><button type="button" id="later"></button><button type="button" class="end quiet" id="skip">Пропустить</button></div>
+<div class="flex" id="count"><label for="reps">Повторения</label><button type="button" id="minus" aria-label="Меньше">−</button><input id="reps" type="number" min="1" max="9999" value="10"><button type="button" id="plus" aria-label="Больше">+</button></div>
+<div class="flex fields"><label>Заметка<input id="note" placeholder="Необязательно" maxlength="200"></label>
+<label>Длительность, с<input type="number" id="seconds" min="0" max="86400" title="Оставь пустым для автоматического подсчёта"></label></div>
+<button class="primary">✓&nbsp; Готово, записать</button>
+<div class="flex actions"><button type="button" id="later"></button><button type="button" class="quiet" id="skip">Пропустить</button></div>
 </form></section>
 <script>
 const $=id=>document.getElementById(id)
@@ -129,6 +233,12 @@ const duration=s=>fmt(Math.floor(s/60))+':'+fmt(s%60)
 const date=t=>new Date(t).toLocaleDateString('ru-RU')
 const hm=t=>{const d=new Date(t);return fmt(d.getHours())+':'+fmt(d.getMinutes())}
 const builtins=['Просто размялся','Отжимания','Приседания','Прогулка']
+const palette={'Просто размялся':'#c8f56a','Отжимания':'#b8acff','Приседания':'#7cc8ff','Прогулка':'#c8f56a'}
+const extra=['#ffd36b','#7cc8ff','#b8acff','#ff9fcf']
+const colorOf=name=>palette[name]||extra[[...name].reduce((s,c)=>s+c.charCodeAt(0),0)%extra.length]
+const RING=2*Math.PI*48
+const longDate=t=>{const d=new Date(t),y=new Date(Date.now()-864e5),s=d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});return date(t)===day?'Сегодня, '+s:date(t)===date(y)?'Вчера, '+s:s}
+const plural=(n,one,few,many)=>{const a=n%10,b=n%100;return n+' '+(a===1&&b!==11?one:a>=2&&a<=4&&(b<12||b>14)?few:many)}
 function save(){
  window.saveState(JSON.stringify(state)).then(()=>$('warning').hidden=true).catch(()=>$('warning').hidden=false)
 }
@@ -154,13 +264,29 @@ function element(tag,text,cls=''){
  const n=document.createElement(tag);n.textContent=text;n.className=cls;return n
 }
 function row(e){
- const r=element('div','','row'),dot=element('span','','dot')
- dot.style.background=e.skipped?'#ffac85':e.name==='Отжимания'?'#b5aaff':'#ccfa74'
- r.append(element('time',hm(e.time)),dot,element('b',e.skipped?'Пропуск':e.name))
- if(e.reps)r.append(element('span','× '+e.reps))
+ const r=element('div','','row'),color=e.skipped?'#ffa585':colorOf(e.name)
+ const badge=element('span',e.skipped?'—':[...e.name].slice(0,2).join(''),'badge')
+ badge.style.color=color;badge.style.background=color+'1f'
+ r.append(element('time',hm(e.time)),badge,element('b',e.skipped?'Пропуск':e.name,e.skipped?'skip':''))
+ if(e.reps)r.append(element('span','× '+e.reps,'chip'))
  if(e.note){const n=element('small',e.note);n.style.overflowWrap='anywhere';r.append(n)}
  if(!e.skipped)r.append(element('small',duration(e.seconds),'end'))
  return r
+}
+function week(){
+ const now=new Date(Date.now()),monday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7)
+ return [...Array(7)].map((_,i)=>{
+  const d=new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+i),key=date(d)
+  return {count:state.entries.filter(e=>!e.skipped&&date(e.time)===key).length,now:key===day,later:d>now}
+ })
+}
+function bars(){
+ const days=week(),max=Math.max(1,...days.map(d=>d.count))
+ $('week').replaceChildren(...days.map(d=>{const i=element('i','',d.now?'now':d.later?'later':'');i.style.height=Math.max(7,d.count/max*100)+'%';return i}))
+ $('weekBig').replaceChildren(...days.map(d=>{
+  const c=element('div',d.later?'':String(d.count),d.now?'now':d.later?'later':''),i=element('i')
+  i.style.height=(d.later?3:Math.max(4,d.count/max*82))+'%';c.append(i);return c
+ }))
 }
 function render(){
  day=date(Date.now())
@@ -168,13 +294,27 @@ function render(){
  $('total').textContent=today.filter(e=>!e.skipped).length
  $('miss').textContent=today.filter(e=>e.skipped).length
  $('push').textContent=today.reduce((s,e)=>s+(e.name==='Отжимания'?e.reps:0),0)
+ bars()
+ const recent=state.entries.filter(e=>Date.now()-e.time<7*864e5)
+ const done=recent.filter(e=>!e.skipped).length,push=recent.reduce((s,e)=>s+(e.name==='Отжимания'?e.reps:0),0),miss=recent.filter(e=>e.skipped).length
+ const sum=(v,txt,c)=>{const s=element('span',txt);const b=element('b',String(v));b.style.color=c;s.prepend(b);return s}
+ $('summary').replaceChildren(sum(done,plural(done,'разминка','разминки','разминок').replace(/^\d+ /,''),'var(--lime)'),sum(push,'отжиманий','var(--violet)'),sum(miss,plural(miss,'пропуск','пропуска','пропусков').replace(/^\d+ /,''),'var(--coral)'))
  const all=page==='history',list=all?state.entries:today.slice(0,5), box=$(all?'records':'recent')
  box.replaceChildren()
- if(!list.length)box.append(element('p','Здесь появятся разминки и пропуски.','empty'))
- let last
+ if(!list.length){box.append(element('p','Здесь появятся разминки и пропуски.','empty'));return}
+ let last,group
  for(const e of list){
-  if(all&&date(e.time)!==last){last=date(e.time);box.append(element('p',last))}
-  box.append(row(e))
+  if(!group||all&&date(e.time)!==last){
+   last=date(e.time)
+   if(all){
+    const items=state.entries.filter(x=>date(x.time)===last&&!x.skipped)
+    const head=element('div','','day')
+    head.append(element('span',longDate(e.time)),element('span',plural(items.length,'разминка','разминки','разминок')+' · '+duration(items.reduce((s,x)=>s+x.seconds,0))))
+    box.append(head)
+   }
+   group=element('div','','list');box.append(group)
+  }
+  group.append(row(e))
  }
 }
 function choose(name){
@@ -197,6 +337,7 @@ function begin(auto){
  $('later').hidden=!auto
  $('skip').textContent=auto?'Пропустить':'Отмена'
  $('later').textContent='Через '+state.cfg.delay+' мин'
+ $('goal').textContent='цель '+duration(state.cfg.target)
  $('choices').replaceChildren()
  for(const name of new Set([...builtins,...state.cfg.custom.split(',').map(s=>s.trim()).filter(Boolean)])){
   const b=element('button',name);b.type='button';b.onclick=()=>choose(name);b.style.overflowWrap='anywhere';$('choices').append(b)
@@ -233,15 +374,19 @@ function tick(){
   $('seconds').placeholder=elapsed+' (авто)'
   const left=state.cfg.target-elapsed
   $('elapsed').textContent=left>0?duration(left):'✓'
+  $('ring').setAttribute('stroke-dasharray',Math.max(0,left/state.cfg.target)*RING+' '+RING)
   $('hint').textContent=left>0?'Разомнись и отметь, что получилось.':'Время вышло. Можно закончить или продолжить.'
   return
  }
  if(day!==date(now))render()
- const open=allowed(now)
+ const open=allowed(now),total=state.cfg.interval*60000,left=state.paused||Math.max(0,state.due-now)
  if(!state.paused&&open&&now>=state.due)return begin(true)
  $('caption').textContent=state.paused?'Таймер на паузе':!open?'Тихие часы до '+state.cfg.from:'До разминки'
  $('clock').textContent=!open&&!state.paused?'—:—':duration(Math.ceil((state.paused||state.due-now)/1000))
- $('pause').textContent=state.paused?'Продолжить':'Пауза'
+ $('pause').textContent=state.paused?'▶  Продолжить':'❚❚  Пауза'
+ const passed=Math.max(0,Math.min(total,total-left))
+ $('bar').style.width=(!open&&!state.paused?0:passed/total*100)+'%'
+ $('sub').textContent=!open&&!state.paused?'напоминания с '+state.cfg.from+' до '+state.cfg.until:state.paused?'осталось '+Math.ceil(left/60000)+' мин':Math.floor(passed/60000)+' из '+state.cfg.interval+' мин · следующая в '+hm(state.due)
 }
 $('pause').onclick=()=>{
  if(state.paused){state.due=Date.now()+state.paused;state.paused=0}
