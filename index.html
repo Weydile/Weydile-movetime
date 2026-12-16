@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://*.supabase.co; form-action 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <title>MoveTime</title>
 <style>
 *{box-sizing:border-box}
@@ -138,12 +138,16 @@ body.rest{display:flex;min-height:100vh;padding:24px 18px;background:radial-grad
 #warning{position:fixed;bottom:0;left:0;background:#982732;padding:10px 16px;width:100%;z-index:5}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}#prefs{grid-template-columns:1fr}.hero svg{opacity:.18}}
 @media(max-width:560px){main{padding:18px 14px}.hero{padding:22px}#clock{font-size:64px;letter-spacing:-2px}nav button{padding:8px 10px}#log{padding:20px}.ring{width:84px;height:84px}.ring svg{width:84px;height:84px}#log h1{font-size:26px}#elapsed{font-size:17px}#goal{font-size:10px}.grid{gap:8px}article{padding:12px}}
+#cloud .card{display:grid;gap:16px;overflow-wrap:anywhere}
+#cloud p{margin:10px 0 16px}
+#cloud .flex{flex-wrap:wrap}
+#cloud button:disabled{opacity:.5;cursor:wait}
 </style>
 <div id="warning" hidden>Не удалось сохранить данные. Проверь права на запись в папке MoveTime.</div>
 <main id="home">
 <header><b class="logo"><i></i>MoveTime</b><nav>
 <button data-page="today">Сегодня</button><button data-page="history">История</button><button data-page="settings">Настройки</button>
-</nav></header>
+<button id="cloudTab" data-page="cloud">Облако</button></nav></header>
 <section id="today">
 <div class="hero">
 <svg viewBox="0 0 330 240" aria-hidden="true">
@@ -209,6 +213,25 @@ body.rest{display:flex;min-height:100vh;padding:24px 18px;background:radial-grad
 </div>
 <div class="card save"><p>После сохранения таймер начнётся заново. Оставь приложение свёрнутым, чтобы получать напоминания.</p><button class="primary">Сохранить</button></div>
 </form></section>
+<section id="cloud" hidden>
+<h1>Журнал в Supabase</h1>
+<p id="cloudStatus" role="status"></p>
+<form class="card" id="auth" autocomplete="off">
+<p>Можно использовать проект и аккаунт Tagtime. Сначала выполни movetime.sql и добавь movetime в Exposed schemas.</p>
+<label>Project URL<input type="url" id="project" placeholder="https://…supabase.co" required></label>
+<label>Publishable key или anon<input id="publicKey" spellcheck="false" required></label>
+<label>Email<input type="email" id="email" required></label>
+<label>Пароль<input type="password" id="password" autocomplete="off" required></label>
+<div class="flex"><button class="primary">Войти</button><button id="signup">Регистрация</button></div>
+<small>После входа новые разминки, заметки и пропуски попадут в аккаунт. Старые записи останутся на компьютере. Приложение не сохраняет пароль и токены в файле настроек.</small>
+</form>
+<div id="account" class="card" hidden>
+<h2 id="identity"></h2>
+<p>Сейчас виден журнал аккаунта. Таймер и настройки остаются на этом устройстве.</p>
+<div class="flex"><button class="primary" id="sync">Синхронизировать</button><button id="logout">Выйти</button></div>
+<div id="transfer"><p>Скопировать в этот аккаунт все локальные записи вместе с заметками и пропусками? Оригиналы останутся на компьютере.</p><button id="importLocal"></button></div>
+</div>
+</section>
 </main>
 <section id="break" hidden>
 <form id="log">
@@ -239,6 +262,168 @@ const colorOf=name=>palette[name]||extra[[...name].reduce((s,c)=>s+c.charCodeAt(
 const RING=2*Math.PI*48
 const longDate=t=>{const d=new Date(t),y=new Date(Date.now()-864e5),s=d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});return date(t)===day?'Сегодня, '+s:date(t)===date(y)?'Вчера, '+s:s}
 const plural=(n,one,few,many)=>{const a=n%10,b=n%100;return n+' '+(a===1&&b!==11?one:a>=2&&a<=4&&(b<12||b>14)?few:many)}
+// The session and the downloaded journal never enter the saved settings.
+let session=null
+function journal(){return session?session.rows:state.entries}
+function uuid(){
+ const bytes=crypto.getRandomValues(new Uint8Array(16))
+ bytes[6]=(bytes[6]&15)|64
+ bytes[8]=(bytes[8]&63)|128
+ return [...bytes].map((x,i)=>([4,6,8,10].includes(i)?'-':'')+x.toString(16).padStart(2,'0')).join('')
+}
+function record(entry){
+ entry.id=uuid()
+ journal().unshift(entry)
+ if(session){
+  session.queue.push(entry)
+  void synchronize(session)
+ }
+}
+function cloudStatus(message,error=false){
+ $('cloudStatus').textContent=message
+ $('cloudStatus').style.color=error?'var(--coral)':'var(--muted)'
+ $('cloudTab').textContent=session?(error?'Ошибка синхр.':session.queue.length?'В очереди · '+session.queue.length:'В облаке'):'Облако'
+}
+function updateAccount(){
+ $('auth').hidden=!!session
+ $('account').hidden=!session
+ $('identity').textContent=session?.email||''
+ $('transfer').hidden=!state.entries.length
+ $('importLocal').textContent='Скопировать записи · '+state.entries.length
+}
+function publicKeyValid(key){
+ if(/^sb_publishable_[\w-]+$/.test(key))return true
+ try{
+  const parts=key.split('.')
+  return parts.length===3&&JSON.parse(atob(parts[1].replaceAll('-','+').replaceAll('_','/'))).role==='anon'
+ }catch{return false}
+}
+class CloudError extends Error{}
+async function request(s,path,body,headers={}){
+ const options={method:body?'POST':'GET',redirect:'error',cache:'no-store',credentials:'omit',
+  headers:{apikey:s.key,...headers},signal:AbortSignal.timeout(15000)}
+ if(body){
+  options.headers['Content-Type']='application/json'
+  options.body=JSON.stringify(body)
+ }
+ const res=await fetch(s.url+path,options)
+ if(!res.ok){
+  if(path.startsWith('/rest/'))throw new CloudError(res.status===401?'Войди повторно.':'Проверь movetime.sql и Exposed schemas. Код '+res.status)
+  throw new CloudError(res.status===429?'Слишком много попыток. Попробуй позже.':'Проверь ключ, email, пароль и подтверждение почты. Код '+res.status)
+ }
+ const text=await res.text()
+ return text?JSON.parse(text):null
+}
+function explain(err){return err instanceof CloudError?err.message:'Нет связи с Supabase. Проверь адрес проекта и интернет.'}
+function setTokens(s,data){
+ if(!data?.access_token||!data.refresh_token||!data.user?.id||(s.uid&&s.uid!==data.user.id))throw new CloudError('Войди повторно.')
+ s.uid=data.user.id
+ s.access=data.access_token
+ s.refresh=data.refresh_token
+ s.expires=Date.now()+1000*(data.expires_in||3600)
+}
+async function entriesAPI(s,query,body){
+ if(session!==s)throw new CloudError('Сеанс завершён.')
+ if(Date.now()+60000>=s.expires){
+  setTokens(s,await request(s,'/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh}))
+ }
+ if(session!==s)throw new CloudError('Сеанс завершён.')
+ const headers={Authorization:'Bearer '+s.access,'Accept-Profile':'movetime'}
+ if(body)Object.assign(headers,{'Content-Profile':'movetime',Prefer:'resolution=ignore-duplicates,return=minimal'})
+ return request(s,'/rest/v1/entries?'+query,body,headers)
+}
+function dbRow(e){
+ return {id:e.id,time:e.time,skipped:!!e.skipped,name:e.name||'',reps:e.reps||0,seconds:e.seconds||0,note:e.note||''}
+}
+async function synchronize(s){
+ if(!s||s.busy)return
+ s.busy=true
+ $('sync').disabled=true
+ $('importLocal').disabled=true
+ cloudStatus('Синхронизация…')
+ try{
+  do{
+   while(s.queue.length){
+    const batch=s.queue.slice(0,200)
+    await entriesAPI(s,'on_conflict=user_id,id',batch.map(dbRow))
+    if(session!==s)return
+    s.queue.splice(0,batch.length)
+    save()
+   }
+   const rows=[]
+   let cursor=''
+   for(;;){
+    const result=await entriesAPI(s,'select=id,time,skipped,name,reps,seconds,note&order=id.asc&limit=500'+cursor)
+    if(session!==s)return
+    if(!result.length)break
+    rows.push(...result)
+    cursor='&id=gt.'+encodeURIComponent(result.at(-1).id)
+   }
+   if(!s.queue.length)s.rows=rows.sort((a,b)=>b.time-a.time)
+  }while(s.queue.length)
+  render()
+  cloudStatus('Синхронизировано в '+hm(Date.now())+' · Записей в аккаунте: '+s.rows.length)
+ }catch(err){
+  if(session===s)cloudStatus(explain(err)+' В очереди: '+s.queue.length+'. Повтор через минуту.',true)
+ }finally{
+  s.busy=false
+  if(session===s){
+   $('sync').disabled=false
+   $('importLocal').disabled=false
+  }
+ }
+}
+$('auth').onsubmit=async e=>{
+ e.preventDefault()
+ const s={url:$('project').value.trim().replace(/\/$/,'').toLowerCase(),key:$('publicKey').value.trim(),email:$('email').value.trim()}
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(s.url)||!publicKeyValid(s.key))return cloudStatus('Нужны HTTPS Project URL Supabase и публичный ключ publishable или anon.',true)
+ const signup=e.submitter===$('signup')
+ const password=$('password').value
+ $('password').value=''
+ const fields=$('auth').querySelectorAll('input,button')
+ fields.forEach(f=>f.disabled=true)
+ cloudStatus('Подключение…')
+ try{
+  const data=await request(s,signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{email:s.email,password})
+  state.connection={url:s.url,key:s.key,email:s.email}
+  save()
+  if(signup&&!data?.access_token)return cloudStatus('Подтверди email по ссылке из письма и войди.')
+  setTokens(s,data)
+  state.pending??={}
+  s.queue=state.pending[s.url+'|'+s.uid]??=[]
+  s.rows=[...s.queue].reverse()
+  session=s
+  updateAccount()
+  render()
+  await synchronize(s)
+ }catch(err){cloudStatus(explain(err),true)}
+ finally{fields.forEach(f=>f.disabled=false)}
+}
+$('logout').onclick=()=>{
+ const old=session
+ session=null
+ updateAccount()
+ render()
+ cloudStatus(old.queue.length?'Неотправленные записи сохранены до следующего входа в тот же аккаунт.':'Открыт локальный журнал.')
+ request(old,'/auth/v1/logout?scope=local',{}, {Authorization:'Bearer '+old.access}).catch(()=>{})
+}
+$('sync').onclick=()=>synchronize(session)
+$('importLocal').onclick=()=>{
+ const ids=new Set(session.rows.map(e=>e.id))
+ for(const entry of state.entries){
+  entry.id??=uuid()
+  if(!ids.has(entry.id)){
+   session.queue.push(entry)
+   session.rows.push(entry)
+  }
+ }
+ session.rows.sort((a,b)=>b.time-a.time)
+ save()
+ render()
+ void synchronize(session)
+}
+setInterval(()=>synchronize(session),60000)
+
 function save(){
  window.saveState(JSON.stringify(state)).then(()=>$('warning').hidden=true).catch(()=>$('warning').hidden=false)
 }
@@ -277,7 +462,7 @@ function week(){
  const now=new Date(Date.now()),monday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7)
  return [...Array(7)].map((_,i)=>{
   const d=new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+i),key=date(d)
-  return {count:state.entries.filter(e=>!e.skipped&&date(e.time)===key).length,now:key===day,later:d>now}
+  return {count:journal().filter(e=>!e.skipped&&date(e.time)===key).length,now:key===day,later:d>now}
  })
 }
 function bars(){
@@ -289,17 +474,18 @@ function bars(){
  }))
 }
 function render(){
+ updateAccount()
  day=date(Date.now())
- const today=state.entries.filter(e=>date(e.time)===day)
+ const today=journal().filter(e=>date(e.time)===day)
  $('total').textContent=today.filter(e=>!e.skipped).length
  $('miss').textContent=today.filter(e=>e.skipped).length
  $('push').textContent=today.reduce((s,e)=>s+(e.name==='Отжимания'?e.reps:0),0)
  bars()
- const recent=state.entries.filter(e=>Date.now()-e.time<7*864e5)
+ const recent=journal().filter(e=>Date.now()-e.time<7*864e5)
  const done=recent.filter(e=>!e.skipped).length,push=recent.reduce((s,e)=>s+(e.name==='Отжимания'?e.reps:0),0),miss=recent.filter(e=>e.skipped).length
  const sum=(v,txt,c)=>{const s=element('span',txt);const b=element('b',String(v));b.style.color=c;s.prepend(b);return s}
  $('summary').replaceChildren(sum(done,plural(done,'разминка','разминки','разминок').replace(/^\d+ /,''),'var(--lime)'),sum(push,'отжиманий','var(--violet)'),sum(miss,plural(miss,'пропуск','пропуска','пропусков').replace(/^\d+ /,''),'var(--coral)'))
- const all=page==='history',list=all?state.entries:today.slice(0,5), box=$(all?'records':'recent')
+ const all=page==='history',list=all?journal():today.slice(0,5), box=$(all?'records':'recent')
  box.replaceChildren()
  if(!list.length){box.append(element('p','Здесь появятся разминки и пропуски.','empty'));return}
  let last,group
@@ -307,7 +493,7 @@ function render(){
   if(!group||all&&date(e.time)!==last){
    last=date(e.time)
    if(all){
-    const items=state.entries.filter(x=>date(x.time)===last&&!x.skipped)
+    const items=journal().filter(x=>date(x.time)===last&&!x.skipped)
     const head=element('div','','day')
     head.append(element('span',longDate(e.time)),element('span',plural(items.length,'разминка','разминки','разминок')+' · '+duration(items.reduce((s,x)=>s+x.seconds,0))))
     box.append(head)
@@ -324,7 +510,7 @@ function choose(name){
  $('count').hidden=fixed
  $('reps').disabled=fixed
  $('reps').required=builtins.includes(name)&&!fixed
- $('reps').value=state.entries.find(e=>e.name===name&&e.reps)?.reps||($('reps').required?10:'')
+ $('reps').value=journal().find(e=>e.name===name&&e.reps)?.reps||($('reps').required?10:'')
 }
 function begin(auto){
  automatic=auto
@@ -350,8 +536,8 @@ function begin(auto){
 function finish(action){
  if(started===null)return
  const time=Date.now()
- if(action==='done')state.entries.unshift({time,name:choice,reps:Number($('reps').value),note:$('note').value.trim(),seconds:$('seconds').value===''?Math.max(0,Math.floor((time-started)/1000)):$('seconds').valueAsNumber})
- if(action==='skip'&&automatic)state.entries.unshift({time,skipped:true})
+ if(action==='done')record({time,name:choice,reps:Number($('reps').value),note:$('note').value.trim(),seconds:$('seconds').value===''?Math.max(0,Math.floor((time-started)/1000)):$('seconds').valueAsNumber})
+ if(action==='skip'&&automatic)record({time,skipped:true})
  if(automatic||action==='done'){
   schedule(action==='later'?state.cfg.delay:state.cfg.interval)
   if(state.paused)state.paused=state.cfg.interval*60000
@@ -362,7 +548,7 @@ function finish(action){
  document.body.classList.remove('rest')
  $('break').hidden=true
  $('home').hidden=false
- if(page==='settings')render()
+ if(page==='settings'||page==='cloud')render()
  else show('today')
  tick()
 }
@@ -412,6 +598,10 @@ $('prefs').onsubmit=e=>{
 window.loadState().then(raw=>{
  state=JSON.parse(raw)
  if(!state){state={cfg:{...defaults},entries:[],paused:0};schedule();save()}
+ $('project').value=state.connection?.url||''
+ $('publicKey').value=state.connection?.key||''
+ $('email').value=state.connection?.email||''
+ cloudStatus('Локальный режим. Войди, чтобы открыть журнал аккаунта.')
  show('today');tick()
 })
 </script></html>

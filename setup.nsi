@@ -7,10 +7,10 @@ OutFile "../MoveTime-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\MoveTime"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "0.1.0.0"
+VIProductVersion "0.2.0.0"
 VIAddVersionKey "ProductName" "MoveTime"
 VIAddVersionKey "FileDescription" "Установка MoveTime"
-VIAddVersionKey "FileVersion" "0.1.0"
+VIAddVersionKey "FileVersion" "0.2.0"
 VIAddVersionKey "LegalCopyright" "MoveTime"
 
 !define MUI_WELCOMEPAGE_TEXT "MoveTime будет установлен для текущего пользователя. Ярлык появится в меню «Пуск». $\r$\n$\r$\nДля запуска нужен Microsoft Edge WebView2 Runtime. Обычно он уже установлен в Windows 10 и 11."
@@ -48,10 +48,11 @@ Section
   File "MoveTime.exe"
   File "LICENSES.txt"
   File "README.md"
+  File "movetime.sql"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\MoveTime.lnk" "$INSTDIR\MoveTime.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "MoveTime"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.2.0"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\MoveTime.exe"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -68,6 +69,7 @@ Section "Uninstall"
     Abort
   Delete "$INSTDIR\LICENSES.txt"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\movetime.sql"
   Delete "$SMPROGRAMS\MoveTime.lnk"
   DeleteRegKey HKCU "${KEY}"
   Delete "$INSTDIR\Uninstall.exe"

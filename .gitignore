@@ -10,3 +10,5 @@ __pycache__/
 *.pfx
 *.log
 MoveTime.json.*
+*.local.json
+*.settings.json
