@@ -1,9 +1,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod cloud;
+mod desktop;
 mod model;
 mod platform;
 mod ui;
-use eframe::egui::*;
+use egui::*;
 use model::*;
 use std::path::PathBuf;
 
@@ -22,6 +23,7 @@ struct App {
     cloud: cloud::Cloud,
     path: PathBuf,
     page: usize,
+    history_page: usize,
     rest: Option<Rest>,
     window: platform::Window,
     error: bool,
@@ -29,7 +31,6 @@ struct App {
 impl App {
     fn save_state(&mut self) {
         self.error = self.state.save(&self.path).is_err();
-        self.window.arm(&self.state, self.rest.is_some());
     }
     fn entries(&self) -> &[Entry] {
         if self.cloud.owner.is_some() {
@@ -50,7 +51,6 @@ impl App {
             note: String::new(),
             seconds: String::new(),
         });
-        self.window.arm(&self.state, true)
     }
     fn finish(&mut self, action: Action) {
         let Some(r) = self.rest.take() else { return };
@@ -103,8 +103,8 @@ enum Action {
     Skip,
     Later,
 }
-impl eframe::App for App {
-    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+impl App {
+    fn tick(&mut self, ctx: &Context) {
         if self.cloud.poll(ctx, &mut self.state) {
             if self.login.valid() {
                 self.state.connection = self.login.clone()
@@ -122,8 +122,6 @@ impl eframe::App for App {
         {
             self.begin(true)
         }
-        self.draw(ctx, t);
-        ctx.request_repaint_after(std::time::Duration::from_secs(1));
     }
 }
 fn main() {
@@ -138,35 +136,75 @@ fn main() {
         platform::alert("Не удалось прочитать MoveTime.json. Файл оставлен без изменений.");
         return;
     };
-    let options = eframe::NativeOptions {
-        viewport: ViewportBuilder::default()
-            .with_inner_size([910., 690.])
-            .with_min_inner_size([450., 420.])
-            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../icon.png")).unwrap()),
-        centered: true,
-        ..Default::default()
-    };
-    let result = eframe::run_native(
-        "MoveTime",
-        options,
-        Box::new(move |cc| {
-            ui::theme(&cc.egui_ctx);
-            let mut app = App {
-                draft: state.cfg.clone(),
-                login: state.connection.clone(),
-                state,
-                cloud: Default::default(),
-                path,
-                page: 0,
-                rest: None,
-                window: platform::Window::new(cc),
-                error: false,
-            };
-            app.save_state();
-            Ok(Box::new(app))
-        }),
-    );
+    let result = desktop::run(state, path);
     if let Err(e) = result {
         platform::alert(&format!("MoveTime: {e}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn app() -> App {
+        let state = State::default();
+        App {
+            draft: state.cfg.clone(),
+            login: state.connection.clone(),
+            state,
+            cloud: Default::default(),
+            path: std::env::temp_dir().join(format!("{}.json", id())),
+            page: 0,
+            history_page: 0,
+            rest: None,
+            window: platform::Window,
+            error: false,
+        }
+    }
+    #[test]
+    fn automatic_skip_snooze_and_manual() {
+        let mut a = app();
+        a.begin(true);
+        a.finish(Action::Later);
+        assert!((299000..=300000).contains(&(a.state.due - now())));
+        assert!(a.entries().is_empty());
+        a.begin(true);
+        a.finish(Action::Skip);
+        assert!(a.entries()[0].skipped);
+        let old = a.state.due;
+        a.begin(false);
+        a.finish(Action::Skip);
+        assert_eq!(a.state.due, old);
+        assert_eq!(a.entries().len(), 1);
+        a.begin(false);
+        let r = a.rest.as_mut().unwrap();
+        r.name = "Отжимания".into();
+        r.reps = 12;
+        r.seconds = "77".into();
+        a.finish(Action::Done);
+        let saved = State::load(&a.path).unwrap();
+        assert_eq!(saved.entries.len(), 2);
+        assert_eq!(saved.entries[0].seconds, 77);
+        assert_eq!(saved.entries[0].reps, 12);
+        std::fs::remove_file(a.path).unwrap();
+    }
+    #[test]
+    fn render_pages() {
+        let mut a = app();
+        let ctx = Context::default();
+        ui::theme(&ctx);
+        for page in 0..5 {
+            a.page = page;
+            if page == 4 {
+                a.begin(true)
+            }
+            for w in [450., 910.] {
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(w, 600.))),
+                    ..Default::default()
+                };
+                let output = ctx.run(input, |ctx| a.draw(ctx, now()));
+                assert!(!output.shapes.is_empty());
+            }
+        }
     }
 }

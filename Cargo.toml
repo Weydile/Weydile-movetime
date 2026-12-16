@@ -5,7 +5,13 @@ edition = "2021"
 rust-version = "1.90"
 
 [dependencies]
-eframe = { version="0.31.1", default-features=false, features=["default_fonts","glow","x11"] }
+egui = "0.33"
+egui-winit = { version="0.33", default-features=false, features=["clipboard","x11"] }
+egui_software_backend = {version="=0.0.2",default-features=false,features=["std"]}
+softbuffer = {version="0.4", default-features=false, features=["x11","x11-dlopen"]}
+winit = {version="0.30",default-features=false,features=["rwh_06","x11"]}
+bytemuck = "1"
+png = "0.18"
 serde = { version="1", features=["derive"] }
 serde_json = "1"
 chrono = "0.4"

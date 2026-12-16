@@ -1,14 +1,8 @@
-#[cfg(windows)]
+#[cfg(all(windows, not(test)))]
 mod native {
     use super::*;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use std::{
-        ptr::null_mut,
-        sync::{
-            atomic::{AtomicBool, Ordering},
-            Arc, Mutex,
-        },
-    };
+    use std::ptr::null_mut;
     use windows_sys::Win32::{
         Foundation::*,
         Graphics::Dwm::DwmSetWindowAttribute,
@@ -37,36 +31,15 @@ mod native {
     }
     pub struct Window {
         hwnd: HWND,
-        alarm: Arc<Mutex<Option<(i64, Config)>>>,
-        minimized: Arc<AtomicBool>,
+        minimized: bool,
         zoom: bool,
     }
     impl Window {
-        pub fn new(cc: &eframe::CreationContext) -> Self {
+        pub fn new(cc: &winit::window::Window) -> Self {
             let RawWindowHandle::Win32(handle) = cc.window_handle().unwrap().as_raw() else {
                 unreachable!()
             };
             let hwnd = handle.hwnd.get();
-            let alarm = Arc::new(Mutex::new(None::<(i64, Config)>));
-            let minimized = Arc::new(AtomicBool::new(false));
-            let (timer, flag, ctx) = (alarm.clone(), minimized.clone(), cc.egui_ctx.clone());
-            // A minimized viewport can stop receiving redraw callbacks.
-            std::thread::spawn(move || loop {
-                std::thread::sleep(std::time::Duration::from_secs(1));
-                let mut timer = timer.lock().unwrap();
-                if let Some((due, cfg)) = &*timer {
-                    if now() >= *due && cfg.allowed(&local(now()).format("%H:%M").to_string()) {
-                        *timer = None;
-                        unsafe {
-                            if IsIconic(hwnd as HWND) != 0 {
-                                flag.store(true, Ordering::Release);
-                                ShowWindowAsync(hwnd as HWND, SW_RESTORE);
-                            }
-                        }
-                        ctx.request_repaint();
-                    }
-                }
-            });
             let hwnd = hwnd as HWND;
             unsafe {
                 let dark = 1i32;
@@ -76,23 +49,15 @@ mod native {
             }
             Self {
                 hwnd,
-                alarm,
-                minimized,
+                minimized: false,
                 zoom: false,
-            }
-        }
-        pub fn arm(&self, state: &State, active: bool) {
-            *self.alarm.lock().unwrap() = if !active && state.paused == 0 {
-                Some((state.due, state.cfg.clone()))
-            } else {
-                None
             }
         }
         pub fn show(&mut self, c: &Config) {
             unsafe {
                 let h = self.hwnd;
                 if IsIconic(h) != 0 {
-                    self.minimized.store(true, Ordering::Release);
+                    self.minimized = true;
                     ShowWindow(h, SW_RESTORE);
                 }
                 self.zoom = IsZoomed(h) != 0;
@@ -106,7 +71,7 @@ mod native {
                 }
             }
         }
-        pub fn hide(&self) {
+        pub fn hide(&mut self) {
             unsafe {
                 SetWindowPos(
                     self.hwnd,
@@ -120,7 +85,7 @@ mod native {
                 if !self.zoom {
                     ShowWindow(self.hwnd, SW_RESTORE);
                 }
-                if self.minimized.swap(false, Ordering::AcqRel) {
+                if std::mem::take(&mut self.minimized) {
                     ShowWindow(self.hwnd, SW_MINIMIZE);
                 }
             }
@@ -128,9 +93,9 @@ mod native {
     }
 }
 use crate::model::*;
-#[cfg(windows)]
+#[cfg(all(windows, not(test)))]
 pub use native::*;
-#[cfg(not(windows))]
+#[cfg(any(not(windows), test))]
 mod preview {
     use super::*;
     pub fn alert(s: &str) {
@@ -141,13 +106,13 @@ mod preview {
     }
     pub struct Window;
     impl Window {
-        pub fn new(_: &eframe::CreationContext) -> Self {
+        pub fn new(_: &winit::window::Window) -> Self {
             Self
         }
-        pub fn arm(&self, _: &State, _: bool) {}
+
         pub fn show(&mut self, _: &Config) {}
-        pub fn hide(&self) {}
+        pub fn hide(&mut self) {}
     }
 }
-#[cfg(not(windows))]
+#[cfg(any(not(windows), test))]
 pub use preview::*;

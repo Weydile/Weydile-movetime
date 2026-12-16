@@ -45,7 +45,7 @@ fn btn(ui: &mut Ui, name: &str, primary: bool) -> bool {
 fn athlete(p: &Painter, c: Pos2) {
     let pt = |x, y| c + vec2(x, y);
     p.circle_filled(c, 96., Color32::from_rgb(178, 225, 86));
-    let line = |a, b, w| p.line_segment([a, b], Stroke::new(w, INK));
+    let line = |a, b, w: f32| p.line_segment([a, b], Stroke::new(w, INK));
     line(pt(-100., 86.), pt(112., 86.), 2.);
     for (x, dx) in [(-61., -18.), (66., 18.)] {
         line(pt(x * 0.2, 16.), pt(x, 78.), 21.);
@@ -59,7 +59,7 @@ fn athlete(p: &Painter, c: Pos2) {
     p.add(Shape::convex_polygon(
         vec![pt(-32., -34.), pt(-2., -48.), pt(26., 14.), pt(-24., 20.)],
         VIOLET,
-        Stroke::new(2., INK),
+        Stroke::new(2_f32, INK),
     ));
     for x in [-16., -7.] {
         line(pt(x, -5.), pt(x + 6., -21.), 4.);
@@ -137,7 +137,7 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("//").strong().size(29.).color(LIME));
                     ui.label(RichText::new("MoveTime").strong().size(23.));
-                    ui.add_space((ui.available_width() - 530.).max(0.));
+                    ui.add_space((ui.available_width() - 625.).max(0.));
                     let cloud = if self.cloud.owner.is_some() {
                         if self.pending() > 0 {
                             "В очереди"
@@ -158,7 +158,7 @@ impl App {
                 });
                 ui.add_space(8.);
                 ScrollArea::vertical()
-                    .id_salt(self.page)
+                    .id_salt((self.page, self.history_page))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -273,7 +273,7 @@ impl App {
         ui.heading("Сегодня");
         journal(ui, &rows[..end.min(5)], false);
     }
-    fn history(&self, ui: &mut Ui, t: i64) {
+    fn history(&mut self, ui: &mut Ui, t: i64) {
         let rows = self.entries();
         let [count, push, miss] = stats(rows, t - 7 * 86400000);
         ui.heading("История");
@@ -307,7 +307,23 @@ impl App {
                 }
             });
         });
-        journal(ui, rows, true)
+        // Bound egui layout and text cache costs even for years of history.
+        let pages = rows.len().div_ceil(50).max(1);
+        let index = self.history_page.min(pages - 1);
+        let mut next = index;
+        if pages > 1 {
+            ui.horizontal(|ui| {
+                if btn(ui, "Новее", false) {
+                    next = index.saturating_sub(1)
+                }
+                ui.label(format!("{} / {}", index + 1, pages));
+                if btn(ui, "Старее", false) {
+                    next = (index + 1).min(pages - 1)
+                }
+            });
+        }
+        journal(ui, &rows[index * 50..rows.len().min(index * 50 + 50)], true);
+        self.history_page = next;
     }
     fn settings(&mut self, ui: &mut Ui) {
         ui.heading("Настройки");
@@ -362,40 +378,72 @@ impl App {
     fn account(&mut self, ui: &mut Ui) {
         ui.heading("Журнал в Supabase");
         ui.colored_label(MUTED, &self.cloud.status);
-        card(PANEL).show(ui,|ui|{
- ui.set_width(ui.available_width());
- if self.cloud.owner.is_some(){
- ui.strong(&self.login.email);
- ui.label(format!("В очереди: {}. Таймер и расписание остаются на компьютере.",self.pending()));
- ui.add_enabled_ui(!self.cloud.busy(),|ui|{
- ui.horizontal_wrapped(|ui|{
- if btn(ui,"Синхронизировать",true){self.cloud.trigger()}
- if btn(ui,"Выйти",false){self.cloud.logout()}
- });
- if !self.state.entries.is_empty(){
- ui.label("Включая заметки и пропуски. Оригиналы останутся на компьютере.");
- if btn(ui,&format!("Скопировать записи в аккаунт · {}",self.state.entries.len()),false){self.cloud.import(&mut self.state);self.save_state()}
- }
- });
- }else{
- ui.label("Локальный режим. Можно подключить проект Tagtime. Сначала выполни movetime.sql и добавь movetime в Exposed schemas.");
- ui.add_enabled_ui(!self.cloud.busy(),|ui|{
- for (label,v,secret) in [("Project URL",&mut self.login.url,false),("Publishable key или anon",&mut self.login.key,false),("Email",&mut self.login.email,false),("Пароль",&mut self.cloud.password,true)]{
- ui.label(label);ui.add(TextEdit::singleline(v).password(secret).desired_width(f32::INFINITY));
- }
- ui.horizontal_wrapped(|ui|{
- for (name,signup) in [("Войти",false),("Регистрация",true)]{
- if btn(ui,name,!signup){
- self.login.url=self.login.url.trim().trim_end_matches('/').to_lowercase();
- self.login.key=self.login.key.trim().into();
- self.cloud.login(ui.ctx(),self.login.clone(),signup)
- }
- }
- });
- });
- ui.colored_label(MUTED,"После входа новые записи попадут в аккаунт. Перенос старых записей — по кнопке.");
- }
- });
+        card(PANEL).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            if self.cloud.owner.is_some() {
+                ui.strong(&self.login.email);
+                ui.label(format!(
+                    "В очереди: {}. Таймер и расписание остаются на компьютере.",
+                    self.pending()
+                ));
+                ui.add_enabled_ui(!self.cloud.busy(), |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        if btn(ui, "Синхронизировать", true) {
+                            self.cloud.trigger()
+                        }
+                        if btn(ui, "Выйти", false) {
+                            self.cloud.logout()
+                        }
+                    });
+                    if !self.state.entries.is_empty() {
+                        ui.label("Включая заметки и пропуски. Оригиналы останутся на компьютере.");
+                        if btn(
+                            ui,
+                            &format!(
+                                "Скопировать записи в аккаунт · {}",
+                                self.state.entries.len()
+                            ),
+                            false,
+                        ) {
+                            self.cloud.import(&mut self.state);
+                            self.save_state()
+                        }
+                    }
+                });
+            } else {
+                ui.label(concat!(
+                    "Можно подключить проект Tagtime. ",
+                    "Выполни movetime.sql и добавь movetime в Exposed schemas."
+                ));
+                ui.add_enabled_ui(!self.cloud.busy(), |ui| {
+                    for (label, v, secret) in [
+                        ("Project URL", &mut self.login.url, false),
+                        ("Publishable key или anon", &mut self.login.key, false),
+                        ("Email", &mut self.login.email, false),
+                        ("Пароль", &mut self.cloud.password, true),
+                    ] {
+                        ui.label(label);
+                        ui.add(
+                            TextEdit::singleline(v)
+                                .password(secret)
+                                .desired_width(f32::INFINITY),
+                        );
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        for (name, signup) in [("Войти", false), ("Регистрация", true)]
+                        {
+                            if btn(ui, name, !signup) {
+                                self.login.url =
+                                    self.login.url.trim().trim_end_matches('/').to_lowercase();
+                                self.login.key = self.login.key.trim().into();
+                                self.cloud.login(ui.ctx(), self.login.clone(), signup)
+                            }
+                        }
+                    });
+                });
+                ui.colored_label(MUTED, "Старые записи переносятся по кнопке.");
+            }
+        });
     }
     fn exercise(&mut self, ui: &mut Ui, t: i64) {
         let mut r = self.rest.take().unwrap();

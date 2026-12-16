@@ -163,7 +163,7 @@ impl Cloud {
     pub fn busy(&self) -> bool {
         self.rx.is_some()
     }
-    fn run(&mut self, ctx: &eframe::egui::Context, f: impl FnOnce() -> Reply + Send + 'static) {
+    fn run(&mut self, ctx: &egui::Context, f: impl FnOnce() -> Reply + Send + 'static) {
         let ctx = ctx.clone();
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
@@ -172,7 +172,7 @@ impl Cloud {
             ctx.request_repaint();
         });
     }
-    pub fn login(&mut self, ctx: &eframe::egui::Context, c: Connection, signup: bool) {
+    pub fn login(&mut self, ctx: &egui::Context, c: Connection, signup: bool) {
         if !c.valid() {
             self.status = "Укажи HTTPS Project URL и ключ publishable или anon.".into();
             return;
@@ -247,7 +247,7 @@ impl Cloud {
     pub fn trigger(&mut self) {
         self.next = 0
     }
-    pub fn poll(&mut self, ctx: &eframe::egui::Context, state: &mut State) -> bool {
+    pub fn poll(&mut self, ctx: &egui::Context, state: &mut State) -> bool {
         let mut changed = false;
         if let Some(rx) = &self.rx {
             let reply = match rx.try_recv() {
@@ -320,5 +320,138 @@ impl Cloud {
             }
         }
         changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn guard_project_and_public_key() {
+        let mut c = Connection {
+            url: "https://example.supabase.co".into(),
+            key: "sb_publishable_example".into(),
+            email: String::new(),
+        };
+        assert!(c.valid());
+        c.key = "sb_secret_invalid".into();
+        assert!(!c.valid());
+        c.key = format!("a.{}.b", URL_SAFE_NO_PAD.encode(br#"{"role":"anon"}"#));
+        assert!(c.valid());
+        c.url = "https://example.org/path.supabase.co".into();
+        assert!(!c.valid());
+    }
+    #[test]
+    fn scoped_import_and_offline_queue() {
+        let mut state = State::default();
+        state.entries.push(Entry {
+            id: id(),
+            note: "local".into(),
+            ..Default::default()
+        });
+        let mut c = Cloud {
+            owner: Some("one".into()),
+            ..Default::default()
+        };
+        c.import(&mut state);
+        c.import(&mut state);
+        assert_eq!(state.pending["one"].len(), 1);
+        c.logout();
+        c.owner = Some("two".into());
+        c.enqueue(
+            &mut state,
+            Entry {
+                id: id(),
+                note: "two".into(),
+                ..Default::default()
+            },
+        );
+        assert_eq!(state.pending["two"].len(), 1);
+        assert_eq!(state.pending["one"][0].note, "local");
+        assert_eq!(state.entries.len(), 1);
+        assert_eq!(c.rows.len(), 1);
+    }
+    #[test]
+    fn sync_contract() {
+        use std::{
+            io::{BufRead, BufReader, Read, Write},
+            net::TcpListener,
+        };
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", server.local_addr().unwrap());
+        let worker = thread::spawn(move || {
+            for i in 0..5 {
+                let (socket, _) = server.accept().unwrap();
+                let mut reader = BufReader::new(socket);
+                let mut headers = String::new();
+                while !headers.ends_with("\r\n\r\n") {
+                    assert!(reader.read_line(&mut headers).unwrap() > 0)
+                }
+                let headers = headers.to_lowercase();
+                let len = headers
+                    .lines()
+                    .find_map(|l| l.strip_prefix("content-length: "))
+                    .unwrap_or("0")
+                    .parse()
+                    .unwrap();
+                let mut buf = vec![0; len];
+                reader.read_exact(&mut buf).unwrap();
+                assert!(headers.contains("apikey: example"));
+                if i != 0 {
+                    assert!(headers.contains("authorization: bearer access"));
+                    assert!(headers.contains("accept-profile: movetime"))
+                }
+                let body = match i {
+                    0 => {
+                        assert!(headers.contains("grant_type=refresh_token"));
+                        r#"{"access_token":"access","refresh_token":"next","user":{"id":"u"}}"#
+                    }
+                    1 => {
+                        assert!(headers.contains("content-profile: movetime"));
+                        assert!(headers.contains("ignore-duplicates"));
+                        assert_eq!(
+                            serde_json::from_slice::<Value>(&buf).unwrap()[0]["id"],
+                            "row"
+                        );
+                        ""
+                    }
+                    2 => r#"[{"id":"row","time":100,"skipped":true}]"#,
+                    3 => {
+                        assert!(headers.contains("id=gt.row"));
+                        "[]"
+                    }
+                    _ => {
+                        assert!(headers.starts_with("head "));
+                        ""
+                    }
+                };
+                write!(reader.get_mut(),"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Range: 0-0/1\r\nContent-Length: {}\r\n\r\n{}",body.len(),body).unwrap();
+            }
+        });
+        let mut s = Session {
+            conn: Connection {
+                url,
+                key: "example".into(),
+                email: String::new(),
+            },
+            user: String::new(),
+            access: String::new(),
+            refresh: "old".into(),
+            expires: 0,
+        };
+        let got = s
+            .sync(
+                &[Entry {
+                    id: "row".into(),
+                    ..Default::default()
+                }],
+                None,
+            )
+            .unwrap()
+            .unwrap();
+        assert!(got[0].skipped);
+        assert!(s.sync(&[], Some(1)).unwrap().is_none());
+        assert_eq!(s.refresh, "next");
+        worker.join().unwrap();
     }
 }
