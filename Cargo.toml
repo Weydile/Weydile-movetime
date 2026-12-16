@@ -1,0 +1,27 @@
+[package]
+name = "movetime"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.90"
+
+[dependencies]
+eframe = { version="0.31.1", default-features=false, features=["default_fonts","glow","x11"] }
+serde = { version="1", features=["derive"] }
+serde_json = "1"
+chrono = "0.4"
+uuid = {version="1", features=["v4"]}
+ureq = {version="2.12", features=["json"]}
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle="0.6"
+windows-sys = { version="0.59", features=["Win32_UI_WindowsAndMessaging","Win32_System_Threading","Win32_Security","Win32_UI_Shell","Win32_Media_Audio","Win32_System_Diagnostics_Debug","Win32_Graphics_Dwm"] }
+
+[profile.release]
+strip=true
+opt-level="s"
+[profile.dev]
+debug=0
+
+[target."cfg(windows)".build-dependencies]
+winresource="0.1"

@@ -12,3 +12,5 @@ __pycache__/
 MoveTime.json.*
 *.local.json
 *.settings.json
+/target
+/LICENSES.txt

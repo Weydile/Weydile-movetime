@@ -1,5 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
+!define MUI_ICON "MoveTime.ico"
+!define MUI_UNICON "MoveTime.ico"
 !include "x64.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\MoveTime"
 Name "MoveTime"
@@ -7,13 +9,13 @@ OutFile "../MoveTime-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\MoveTime"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "0.2.0.0"
+VIProductVersion "0.3.0.0"
 VIAddVersionKey "ProductName" "MoveTime"
 VIAddVersionKey "FileDescription" "Установка MoveTime"
-VIAddVersionKey "FileVersion" "0.2.0"
+VIAddVersionKey "FileVersion" "0.3.0"
 VIAddVersionKey "LegalCopyright" "MoveTime"
 
-!define MUI_WELCOMEPAGE_TEXT "MoveTime будет установлен для текущего пользователя. Ярлык появится в меню «Пуск». $\r$\n$\r$\nДля запуска нужен Microsoft Edge WebView2 Runtime. Обычно он уже установлен в Windows 10 и 11."
+!define MUI_WELCOMEPAGE_TEXT "MoveTime будет установлен для текущего пользователя. Ярлык появится в меню «Пуск». $\r$\n$\r$\nПриложение работает без WebView2."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\MoveTime.exe"
@@ -52,7 +54,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\MoveTime.lnk" "$INSTDIR\MoveTime.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "MoveTime"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.2.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.3.0"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\MoveTime.exe"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

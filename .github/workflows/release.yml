@@ -2,32 +2,74 @@ name: Windows release
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ['v*']
 permissions:
-  contents: write
+  contents: read
 jobs:
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
+  build:
+    runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/cache@v4
         with:
-          go-version-file: go.mod
-          cache: false
-      - name: Build Windows packages
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-rust-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: windows-rust-${{ hashFiles('Cargo.lock') }}-
+      - name: Build native app
         run: |
-          sudo apt-get update
-          sudo apt-get install -y nsis
-          GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MoveTime.exe .
-          zip MoveTime-windows-x64.zip MoveTime.exe LICENSES.txt README.md movetime.sql
-          makensis -INPUTCHARSET UTF8 setup.nsi
-      - name: Publish release
-        env:
+          cargo build --release --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item target/release/movetime.exe MoveTime.exe
+          python scripts/licenses.py
+      - name: Run tests
+        run: cargo test --release --locked
+      - name: Package
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis -INPUTCHARSET UTF8 setup.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Move-Item ../MoveTime-setup.exe .
+          Compress-Archive MoveTime.exe,LICENSES.txt,README.md,movetime.sql MoveTime-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            MoveTime-setup.exe
+            MoveTime-windows-x64.zip
+            movetime.sql
+      - uses: actions/checkout@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          ref: f0ec2b014dc0fd39c416c95e4100765637540f12
+          path: baseline
+          persist-credentials: false
+      - name: Measure idle memory
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          Push-Location baseline
+          go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MoveTime.exe .
+          Pop-Location
+          ./scripts/memory.ps1
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag movetime.sql ../MoveTime-setup.exe MoveTime-windows-x64.zip \
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag movetime.sql MoveTime-setup.exe MoveTime-windows-x64.zip \
             --title "MoveTime $GITHUB_REF_NAME для Windows x64" \
-            --notes 'Установщик и portable-архив для Windows 10 и 11 x64. Требуется WebView2 Runtime. Обновлённый дизайн и синхронизация журнала через Supabase. Для подключения выполни movetime.sql и добавь movetime в Exposed schemas. Инструкции в README. Сборки без цифровой подписи, запуск на Windows пока не проверен.'
+            --notes 'Нативное приложение на Rust и egui без WebView2. Тёмная рамка, собственная иконка и масштабирование интерфейса. Сохранены формат журнала и схема Supabase версии 0.2.0. Windows 10/11 x64, OpenGL 3.3. Сборки без цифровой подписи.'
