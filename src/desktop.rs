@@ -83,7 +83,8 @@ impl Active {
             input,
             ctx,
             surface,
-            renderer: EguiSoftwareRender::new(ColorFieldOrder::Bgra),
+            // A mostly idle dashboard does not need extra full-resolution canvas copies.
+            renderer: EguiSoftwareRender::new(ColorFieldOrder::Bgra).with_caching(false),
             next_tick: Instant::now(),
             redraw: None,
         })
@@ -158,9 +159,10 @@ impl ApplicationHandler for Desktop {
             a.next_tick = now + Duration::from_secs(1);
             let busy = a.app.cloud.busy();
             a.app.tick(&a.ctx);
-            if a.window.is_minimized() != Some(true)
-                && (a.app.rest.is_some() || a.app.page == 0 || busy || a.app.cloud.busy())
-            {
+            if a.window.is_minimized() == Some(true) {
+                // Release the full-screen bitmap while waiting for the next break.
+                let _ = a.surface.resize(NonZeroU32::MIN, NonZeroU32::MIN);
+            } else if a.app.rest.is_some() || a.app.page == 0 || busy || a.app.cloud.busy() {
                 a.window.request_redraw();
             }
         }

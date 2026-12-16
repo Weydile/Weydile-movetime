@@ -30,6 +30,8 @@ jobs:
           python scripts/licenses.py
       - name: Run tests
         run: cargo test --release --locked
+      - name: Check reminder from minimized window
+        run: ./scripts/reminder.ps1
       - name: Package
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
