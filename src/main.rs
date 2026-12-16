@@ -207,4 +207,90 @@ mod tests {
             }
         }
     }
+    /// Renders every screen to target/screens/*.png for a visual check:
+    /// `cargo test screenshots -- --ignored`. Set MOVETIME_FONTS to three font files
+    /// (regular;semibold;bold) to replace Segoe UI outside Windows.
+    #[test]
+    #[ignore]
+    fn screenshots() {
+        use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
+        let mut a = app();
+        let t = now();
+        let mut push = |hours: f64, name: &str, reps: u32, note: &str, seconds: i64| {
+            a.state.entries.push(Entry {
+                id: id(),
+                time: t - (hours * 3_600_000.) as i64,
+                skipped: name.is_empty(),
+                name: name.into(),
+                reps,
+                seconds,
+                note: note.into(),
+            })
+        };
+        push(0.1, "Отжимания", 20, "", 72);
+        push(0.9, "Приседания", 25, "после созвона", 100);
+        push(1.7, "Прогулка", 0, "", 365);
+        push(3.5, "", 0, "", 0);
+        push(20., "Просто размялся", 0, "", 58);
+        push(21., "Выпады", 12, "", 150);
+        push(45., "Отжимания", 15, "", 60);
+        push(46., "Планка", 0, "2 подхода", 90);
+        a.state.cfg.custom = "Выпады, Планка".into();
+        a.draft = a.state.cfg.clone();
+        a.state.due = t + 32 * 60000;
+        let ctx = Context::default();
+        match std::env::var("MOVETIME_FONTS") {
+            Ok(v) => {
+                let f: Vec<&str> = v.split(';').collect();
+                ui::theme_with(&ctx, [f[0], f[1], f[2]])
+            }
+            Err(_) => ui::theme(&ctx),
+        }
+        let dir = PathBuf::from("target/screens");
+        std::fs::create_dir_all(&dir).unwrap();
+        // One renderer for all sizes: the font atlas arrives only in the first texture delta.
+        let mut renderer = EguiSoftwareRender::new(ColorFieldOrder::Rgba).with_caching(false);
+        for (w, h) in [(910usize, 690usize), (450, 600)] {
+            for (name, page) in [
+                ("today", 0),
+                ("history", 1),
+                ("settings", 2),
+                ("cloud", 3),
+                ("break", 4),
+            ] {
+                a.page = page.min(3);
+                if page == 4 {
+                    a.begin(true);
+                    a.rest.as_mut().unwrap().start = t - 13_000;
+                    a.rest.as_mut().unwrap().name = "Отжимания".into();
+                    a.rest.as_mut().unwrap().reps = 20;
+                }
+                let mut buf = vec![[0u8; 4]; w * h];
+                for _ in 0..3 {
+                    let input = RawInput {
+                        screen_rect: Some(Rect::from_min_size(
+                            Pos2::ZERO,
+                            vec2(w as f32, h as f32),
+                        )),
+                        ..Default::default()
+                    };
+                    let out = ctx.run(input, |ctx| a.draw(ctx, t));
+                    let prims = ctx.tessellate(out.shapes, out.pixels_per_point);
+                    renderer.render(
+                        &mut BufferMutRef::new(&mut buf, w, h),
+                        &prims,
+                        &out.textures_delta,
+                        out.pixels_per_point,
+                    );
+                }
+                let file = std::fs::File::create(dir.join(format!("{name}-{w}.png"))).unwrap();
+                let mut enc = png::Encoder::new(file, w as u32, h as u32);
+                enc.set_color(png::ColorType::Rgba);
+                enc.set_depth(png::BitDepth::Eight);
+                let mut writer = enc.write_header().unwrap();
+                writer.write_image_data(bytemuck::cast_slice(&buf)).unwrap();
+            }
+            a.rest = None;
+        }
+    }
 }
